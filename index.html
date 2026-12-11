@@ -3,7 +3,2429 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MicroSlot | Scholarship Program & Slot Registration Portal</title><!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MicroSlot | Scholarship Program & Slot Registration Portal</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            900: '#0B192C',
+                            800: '#132743',
+                            700: '#1E3E62',
+                        },
+                        gold: {
+                            500: '#D97706',
+                            600: '#B45309',
+                            100: '#FEF3C7',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom animations & print styles */
+        @keyframes pulse-subtle {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.65; }
+        }
+        .animate-pulse-subtle {
+            animation: pulse-subtle 2.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        @keyframes spin-fast {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-fast {
+            animation: spin-fast 0.8s linear infinite;
+        }
+        
+        /* Print specific rules so user can cleanly print/save PDF of receipt */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-receipt, #printable-receipt * {
+                visibility: visible;
+            }
+            #printable-receipt {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- Top Navigation Bar -->
+    <header class="bg-navy-900 text-white sticky top-0 z-30 shadow-md border-b border-navy-700/60">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <!-- Brand / Program Title -->
+            <div class="flex items-center space-x-3">
+                <div class="bg-amber-500/20 border border-amber-400/30 p-2 rounded-xl text-amber-400">
+                    <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight leading-none text-white">
+                        MicroSlot
+                    </h1>
+                    <p class="text-xs text-slate-300 mt-0.5 hidden sm:block">Academic Year 2026–2027 Scholarship Registration Portal</p>
+                </div>
+            </div>
+
+            <!-- Sync Status Pill + View Switcher Tabs -->
+            <div class="flex items-center gap-3">
+                <span id="cloud-sync-pill" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30">
+                    <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                    <span id="cloud-sync-label">Connecting Sync...</span>
+                </span>
+
+                <div class="flex items-center bg-navy-800 p-1 rounded-xl border border-navy-700">
+                    <button id="tab-applicant" onclick="switchView('applicant')" class="flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-navy-900 shadow-sm">
+                        <i data-lucide="file-edit" class="w-4 h-4"></i>
+                        <span>Applicant Portal</span>
+                    </button>
+                    <button id="tab-admin" onclick="switchView('admin')" class="flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white">
+                        <i id="tab-admin-lock-icon" data-lucide="lock" class="w-4 h-4 text-amber-400"></i>
+                        <span>Organizer Dashboard</span>
+                        <span id="admin-badge-count" class="ml-1 bg-amber-500 text-navy-900 text-xs font-bold px-1.5 py-0.5 rounded-full">0</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+        <!-- =========================================================
+             VIEW 1: APPLICANT REGISTRATION PORTAL
+             ========================================================= -->
+        <section id="view-applicant" class="space-y-6">
+            
+            <!-- Live Slot Availability Banner Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8 relative overflow-hidden">
+                <!-- Subtle decorative corner accent -->
+                <div class="absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl from-indigo-50 via-amber-50/40 to-transparent rounded-bl-full pointer-events-none"></div>
+
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6 relative z-10">
+                    <div class="space-y-2 max-w-xl">
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <span id="slot-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                                REGISTRATION OPEN
+                            </span>
+                            <span class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+                                First-Come, First-Verified Basis
+                            </span>
+                        </div>
+                        <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+                            Undergraduate Scholarship Registration
+                        </h2>
+                        <p class="text-slate-600 text-sm sm:text-base leading-relaxed">
+                            Due to strict grant allocation limits, our system verifies real-time slot availability at the exact moment of submission. Complete all fields accurately to lock in your slot.
+                        </p>
+                    </div>
+
+                    <!-- Real-Time Counter Box -->
+                    <div class="bg-slate-50 border border-slate-200/90 rounded-2xl p-5 min-w-[260px] sm:min-w-[290px] flex-shrink-0">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Live Slot Allocation</span>
+                            <i data-lucide="users" class="w-4 h-4 text-slate-400"></i>
+                        </div>
+                        <div class="flex items-baseline gap-2 my-1">
+                            <span id="slots-remaining-display" class="font-display text-4xl font-extrabold text-navy-900">0</span>
+                            <span class="text-sm font-medium text-slate-500">of <span id="slots-total-display" class="font-semibold text-slate-700">0</span> slots remaining</span>
+                        </div>
+
+                        <!-- Visual Progress Bar -->
+                        <div class="w-full bg-slate-200 rounded-full h-2.5 mt-3 overflow-hidden">
+                            <div id="slot-progress-bar" class="bg-emerald-600 h-2.5 rounded-full transition-all duration-500 ease-out" style="width: 100%"></div>
+                        </div>
+                        <div class="flex justify-between text-[11px] font-medium text-slate-500 mt-1.5">
+                            <span id="slots-taken-text">0 slots claimed</span>
+                            <span id="slots-percentage-text">100% available</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Alert / Notification Banner (Hidden by default) -->
+            <div id="form-alert-banner" class="hidden rounded-2xl p-4 border flex items-start gap-3 transition-all">
+                <i id="form-alert-icon" data-lucide="alert-circle" class="w-5 h-5 flex-shrink-0 mt-0.5"></i>
+                <div class="flex-1 text-sm">
+                    <h4 id="form-alert-title" class="font-semibold"></h4>
+                    <p id="form-alert-message" class="mt-0.5 opacity-90"></p>
+                </div>
+                <button onclick="hideAlert()" class="text-current opacity-60 hover:opacity-100 p-1">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- FULL CAPACITY / WAITLIST CARD (Shown when slots === 0) -->
+            <div id="slots-full-container" class="hidden bg-white rounded-2xl shadow-sm border-2 border-rose-200 p-6 sm:p-10 text-center space-y-6">
+                <div class="w-16 h-16 bg-rose-100 text-rose-600 rounded-2xl flex items-center justify-center mx-auto">
+                    <i data-lucide="lock" class="w-8 h-8"></i>
+                </div>
+                <div class="max-w-lg mx-auto space-y-2">
+                    <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 tracking-wide uppercase">
+                        0 Slots Remaining
+                    </span>
+                    <h3 class="font-display text-2xl font-bold text-slate-900">All Scholarship Slots Have Been Filled</h3>
+                    <p class="text-slate-600 text-sm sm:text-base">
+                        We have reached the maximum number of primary registrants for this cycle. However, if a slot opens up due to incomplete verification or withdrawal, waitlisted applicants are prioritized in order.
+                    </p>
+                </div>
+
+                <!-- Optional Waitlist Form -->
+                <div id="waitlist-form-box" class="max-w-md mx-auto bg-slate-50 border border-slate-200 rounded-2xl p-6 text-left">
+                    <h4 class="font-display font-bold text-slate-900 text-base flex items-center gap-2">
+                        <i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>
+                        Join the Priority Waitlist
+                    </h4>
+                    <p class="text-xs text-slate-500 mt-1 mb-4">Get notified immediately if an organizer releases an additional slot.</p>
+                    <form id="waitlist-form" onsubmit="handleWaitlistSubmit(event)" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+                            <input type="text" id="wl-name" required placeholder="e.g., Maria Clara Santos" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy-700 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address *</label>
+                            <input type="email" id="wl-email" required placeholder="maria.santos@university.edu" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy-700 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">School / University *</label>
+                            <input type="text" id="wl-school" required placeholder="State University" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-navy-700 focus:border-transparent">
+                        </div>
+                        <button type="submit" class="w-full bg-navy-900 hover:bg-navy-800 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 shadow-sm">
+                            <i data-lucide="list-plus" class="w-4 h-4"></i>
+                            <span>Reserve Waitlist Position</span>
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Waitlist Success State -->
+                <div id="waitlist-success-box" class="hidden max-w-md mx-auto bg-emerald-50 border border-emerald-200 rounded-2xl p-6 text-center space-y-2">
+                    <i data-lucide="check-circle-2" class="w-8 h-8 text-emerald-600 mx-auto"></i>
+                    <h4 class="font-bold text-emerald-900">You're on the Priority Waitlist!</h4>
+                    <p class="text-xs text-emerald-800" id="waitlist-confirm-text">We have recorded your position.</p>
+                </div>
+            </div>
+
+            <!-- MAIN REGISTRATION FORM CARD (Shown when slots > 0 and receipt not active) -->
+            <div id="registration-form-container" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="bg-slate-50/80 border-b border-slate-200/80 px-6 sm:px-8 py-4 flex items-center justify-between">
+                    <div class="flex items-center gap-2 text-slate-800 font-semibold text-sm">
+                        <i data-lucide="clipboard-list" class="w-4 h-4 text-indigo-600"></i>
+                        <span>Applicant Information Form</span>
+                    </div>
+                    <span class="text-xs text-slate-500">All fields marked <span class="text-rose-500 font-bold">*</span> are required</span>
+                </div>
+
+                <form id="scholarship-form" onsubmit="handleRegistrationSubmit(event)" novalidate class="p-6 sm:p-8 space-y-8">
+                    
+                    <!-- Section 1: Personal Details -->
+                    <div>
+                        <h3 class="font-display text-base font-bold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
+                            <span class="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center">1</span>
+                            Personal & Contact Information
+                        </h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-4">
+                            <div>
+                                <label for="fullName" class="block text-xs font-semibold text-slate-700 mb-1.5">Full Legal Name <span class="text-rose-500">*</span></label>
+                                <input type="text" id="fullName" name="fullName" required placeholder="e.g., Juan Dela Cruz"
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition">
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-fullName">Please enter your full legal name.</p>
+                            </div>
+
+                            <div>
+                                <label for="dob" class="block text-xs font-semibold text-slate-700 mb-1.5">Date of Birth <span class="text-rose-500">*</span></label>
+                                <input type="date" id="dob" name="dob" required
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition">
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-dob">Please select your date of birth.</p>
+                            </div>
+
+                            <div>
+                                <label for="email" class="block text-xs font-semibold text-slate-700 mb-1.5">Email Address <span class="text-rose-500">*</span></label>
+                                <input type="email" id="email" name="email" required placeholder="juan.delacruz@edu.ph"
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition">
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-email">Please enter a valid email address.</p>
+                            </div>
+
+                            <div>
+                                <label for="phone" class="block text-xs font-semibold text-slate-700 mb-1.5">Mobile / Phone Number <span class="text-rose-500">*</span></label>
+                                <input type="tel" id="phone" name="phone" required placeholder="e.g., +63 917 123 4567"
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition">
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-phone">Please enter a valid contact number.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Academic Profile -->
+                    <div>
+                        <h3 class="font-display text-base font-bold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
+                            <span class="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center">2</span>
+                            Academic Standing & Enrollment
+                        </h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-4">
+                            <div>
+                                <label for="school" class="block text-xs font-semibold text-slate-700 mb-1.5">School / College / University <span class="text-rose-500">*</span></label>
+                                <input type="text" id="school" name="school" required placeholder="e.g., University of the Philippines / State College"
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition">
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-school">Please enter your institution name.</p>
+                            </div>
+
+                            <div>
+                                <label for="course" class="block text-xs font-semibold text-slate-700 mb-1.5">Degree Course / Program <span class="text-rose-500">*</span></label>
+                                <input type="text" id="course" name="course" required placeholder="e.g., BS Computer Science"
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition">
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-course">Please enter your degree or program.</p>
+                            </div>
+
+                            <div>
+                                <label for="yearLevel" class="block text-xs font-semibold text-slate-700 mb-1.5">Incoming Year Level <span class="text-rose-500">*</span></label>
+                                <select id="yearLevel" name="yearLevel" required
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition">
+                                    <option value="">Select Year Level...</option>
+                                    <option value="1st Year (Incoming Freshman)">1st Year (Incoming Freshman)</option>
+                                    <option value="2nd Year (Sophomore)">2nd Year (Sophomore)</option>
+                                    <option value="3rd Year (Junior)">3rd Year (Junior)</option>
+                                    <option value="4th Year (Senior)">4th Year (Senior)</option>
+                                    <option value="5th Year / Graduate">5th Year / Graduate</option>
+                                </select>
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-yearLevel">Please select your year level.</p>
+                            </div>
+
+                            <div>
+                                <label for="gpa" class="block text-xs font-semibold text-slate-700 mb-1.5">Latest GPA / GWA <span class="text-rose-500">*</span></label>
+                                <input type="text" id="gpa" name="gpa" required placeholder="e.g., 1.45 GWA or 3.85 / 4.00"
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition">
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-gpa">Please provide your latest GPA or GWA.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Financial & Statement -->
+                    <div>
+                        <h3 class="font-display text-base font-bold text-slate-900 flex items-center gap-2 pb-3 border-b border-slate-100">
+                            <span class="w-6 h-6 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center">3</span>
+                            Financial Assessment & Statement of Purpose
+                        </h3>
+                        <div class="space-y-5 mt-4">
+                            <div>
+                                <label for="incomeBracket" class="block text-xs font-semibold text-slate-700 mb-1.5">Annual Household Income Bracket <span class="text-rose-500">*</span></label>
+                                <select id="incomeBracket" name="incomeBracket" required
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition">
+                                    <option value="">Select Annual Household Income...</option>
+                                    <option value="Below ₱150,000 / Under $3,000">Below ₱150,000 (Under $3,000)</option>
+                                    <option value="₱150,000 – ₱300,000 ($3,000 – $6,000)">₱150,000 – ₱300,000 ($3,000 – $6,000)</option>
+                                    <option value="₱300,001 – ₱500,000 ($6,001 – $10,000)">₱300,001 – ₱500,000 ($6,001 – $10,000)</option>
+                                    <option value="Above ₱500,000 (Above $10,000)">Above ₱500,000 (Above $10,000)</option>
+                                </select>
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-incomeBracket">Please select a household income bracket.</p>
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between items-center mb-1.5">
+                                    <label for="statement" class="block text-xs font-semibold text-slate-700">Statement of Purpose & Career Goals <span class="text-rose-500">*</span></label>
+                                    <span id="char-counter" class="text-xs text-slate-400">0 / 500 chars (min 30)</span>
+                                </div>
+                                <textarea id="statement" name="statement" rows="4" maxlength="500" required
+                                    oninput="updateCharCount(this)"
+                                    placeholder="Briefly describe your academic achievements, financial need, and how this scholarship will support your career goals..."
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-transparent transition"></textarea>
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1" id="err-statement">Please write at least 30 characters explaining your purpose.</p>
+                            </div>
+
+                            <!-- Declaration Checkbox -->
+                            <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-4">
+                                <label class="flex items-start gap-3 cursor-pointer">
+                                    <input type="checkbox" id="certify" required class="mt-1 w-4 h-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span class="text-xs text-slate-600 leading-relaxed">
+                                        I certify that all information provided in this scholarship application is true and accurate. I understand that submitting this form will verify real-time slot availability and reserve one (1) limited scholarship slot under my email address.
+                                    </span>
+                                </label>
+                                <p class="error-msg hidden text-xs text-rose-600 mt-1.5 pl-7" id="err-certify">You must certify your information before submitting.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Submit Action Row -->
+                    <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div class="flex items-center gap-2 text-xs text-slate-500">
+                            <i data-lucide="shield" class="w-4 h-4 text-emerald-600"></i>
+                            <span>Real-time slot lock protection enabled</span>
+                        </div>
+                        <button type="submit" id="submit-btn"
+                            class="w-full sm:w-auto bg-navy-900 hover:bg-navy-800 active:scale-[0.99] text-white font-semibold py-3.5 px-8 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2.5 text-sm">
+                            <i data-lucide="check-circle" class="w-4 h-4 text-amber-400"></i>
+                            <span>Verify Slot & Submit Application</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- CONFIRMATION RECEIPT CARD (Shown immediately after successful slot lock) -->
+            <div id="receipt-container" class="hidden space-y-4">
+                <div id="printable-receipt" class="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+                    <!-- Receipt Top Banner -->
+                    <div class="bg-emerald-700 text-white px-6 sm:px-8 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div class="flex items-center gap-3.5">
+                            <div class="bg-white/15 p-2.5 rounded-xl">
+                                <i data-lucide="award" class="w-7 h-7 text-amber-300"></i>
+                            </div>
+                            <div>
+                                <span class="text-xs uppercase tracking-wider font-semibold text-emerald-200">Slot Verified & Locked</span>
+                                <h3 class="font-display text-xl sm:text-2xl font-bold">Official Registration Receipt</h3>
+                            </div>
+                        </div>
+                        <div class="bg-emerald-800/80 border border-emerald-500/40 rounded-xl px-4 py-2.5 text-left sm:text-right">
+                            <span class="block text-[11px] uppercase tracking-wider text-emerald-200">Application Reference ID</span>
+                            <span id="rec-ref-id" class="font-mono text-base sm:text-lg font-bold text-white tracking-wide">SCH-2026-0000</span>
+                        </div>
+                    </div>
+
+                    <!-- Receipt Body -->
+                    <div class="p-6 sm:p-8 space-y-6">
+                        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200 text-xs text-slate-500">
+                            <span>Program: <strong class="text-slate-800">MicroSlot Academic Scholarship Grant (AY 2026–2027)</strong></span>
+                            <span>Timestamp: <strong id="rec-timestamp" class="text-slate-800"></strong></span>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-y-4 gap-x-8 text-sm">
+                            <div>
+                                <span class="block text-xs text-slate-400 font-medium">Applicant Full Name</span>
+                                <span id="rec-name" class="font-semibold text-slate-900"></span>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-slate-400 font-medium">Date of Birth</span>
+                                <span id="rec-dob" class="font-semibold text-slate-900"></span>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-slate-400 font-medium">Registered Email</span>
+                                <span id="rec-email" class="font-semibold text-slate-900"></span>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-slate-400 font-medium">Contact Number</span>
+                                <span id="rec-phone" class="font-semibold text-slate-900"></span>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-slate-400 font-medium">Slot Allocation Number</span>
+                                <span id="rec-slot-num" class="font-semibold text-indigo-700"></span>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-slate-400 font-medium">Institution / University</span>
+                                <span id="rec-school" class="font-semibold text-slate-900"></span>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-slate-400 font-medium">Course & Year Level</span>
+                                <span id="rec-course-year" class="font-semibold text-slate-900"></span>
+                            </div>
+                            <div>
+                                <span class="block text-xs text-slate-400 font-medium">Reported GPA / GWA</span>
+                                <span id="rec-gpa" class="font-semibold text-slate-900"></span>
+                            </div>
+                            <div class="sm:col-span-2">
+                                <span class="block text-xs text-slate-400 font-medium">Household Income Bracket</span>
+                                <span id="rec-income" class="font-semibold text-slate-900"></span>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                            <span class="block text-xs text-slate-400 font-medium mb-1">Statement of Purpose Excerpt</span>
+                            <p id="rec-statement" class="text-xs sm:text-sm text-slate-700 italic leading-relaxed"></p>
+                        </div>
+
+                        <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-xs text-amber-900">
+                            <i data-lucide="info" class="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"></i>
+                            <p>
+                                <strong>Important Next Steps:</strong> Please save or print this receipt. Keep your Reference ID safe for document verification and final committee review.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons Outside Printable Area -->
+                <div class="no-print flex flex-wrap items-center justify-between gap-3 pt-2">
+                    <button onclick="registerAnotherApplicant()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span>Register Another Applicant</span>
+                    </button>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <button onclick="copyReferenceId()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                            <span id="copy-ref-btn-text">Copy Reference ID</span>
+                        </button>
+                        <button onclick="window.print()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold shadow-sm transition">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>Print / Save Receipt PDF</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+
+        <!-- =========================================================
+             VIEW 2: ADMIN / ORGANIZER DASHBOARD (PROTECTED BY RBAC)
+             ========================================================= -->
+        <section id="view-admin" class="hidden space-y-6">
+            
+            <!-- Authenticated Organizer Session Header Bar -->
+            <div class="bg-navy-900 text-white rounded-2xl p-4 sm:px-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 shadow-sm border border-navy-700">
+                <div class="flex items-start sm:items-center gap-3">
+                    <div id="session-role-icon-box" class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400 flex-shrink-0">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="session-display-name" class="text-sm font-bold text-white">System Administrator</span>
+                            <span id="session-role-badge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40 uppercase tracking-wide">
+                                ROLE: ADMIN
+                            </span>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                ACTIVE
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-300 mt-0.5">
+                            Signed in as <strong id="session-admin-user" class="text-amber-300">admin</strong> • 
+                            <span id="session-scope-summary" class="text-slate-300">Full Access: Account Creation, Slot Limits & Applications</span>
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="openChangePasswordModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-navy-800 hover:bg-navy-700 border border-navy-600 text-xs font-semibold text-slate-200 transition">
+                        <i data-lucide="key-round" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Change Password</span>
+                    </button>
+                    <button onclick="handleAdminLogout()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white shadow-sm transition">
+                        <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                        <span>Lock / Logout</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- ADMIN-ONLY: USER ACCOUNTS & ROLE MANAGEMENT PANEL -->
+            <div id="admin-user-management-panel" class="hidden bg-white rounded-2xl shadow-sm border border-indigo-200/90 overflow-hidden">
+                <div class="px-6 py-4 bg-gradient-to-r from-navy-900 to-navy-800 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div class="flex items-center gap-2.5">
+                        <div class="p-2 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-400">
+                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-display font-bold text-base">Staff Account Creation & Role Management</h3>
+                            <p class="text-xs text-slate-300">Admin Exclusive — Create and manage Admin, Registrar, and Viewer login accounts.</p>
+                        </div>
+                    </div>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-[11px] font-bold self-start sm:self-auto">
+                        <i data-lucide="shield" class="w-3 h-3"></i>
+                        ADMIN SCOPE ONLY
+                    </span>
+                </div>
+
+                <div class="p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Create New Account Form -->
+                    <form onsubmit="handleCreateUserAccount(event)" class="lg:col-span-5 bg-slate-50 border border-slate-200/90 rounded-2xl p-5 space-y-3.5">
+                        <h4 class="font-display font-bold text-sm text-slate-900 flex items-center gap-2">
+                            <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-600"></i>
+                            <span>Create New Staff Account</span>
+                        </h4>
+
+                        <div id="create-user-feedback" class="hidden rounded-xl p-2.5 text-xs border"></div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Staff Full Name *</label>
+                            <input type="text" id="new-user-fullname" required placeholder="e.g., Clarissa Reyes"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Login Username *</label>
+                                <input type="text" id="new-user-username" required minlength="3" placeholder="e.g., reg_clarissa"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">Password *</label>
+                                <input type="password" id="new-user-password" required minlength="5" placeholder="Min 5 chars"
+                                    class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Access Role & Scope *</label>
+                            <select id="new-user-role" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                                <option value="registrar">Registrar — Manage Applicants & Waitlist (No Account Creation / No Slot Limit Edit)</option>
+                                <option value="viewer">Viewer / Reviewer — Read-Only Audit & CSV Export</option>
+                                <option value="admin">Admin — Full System Access & Account Creation</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="w-full bg-navy-900 hover:bg-navy-800 text-white font-semibold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-sm">
+                            <i data-lucide="user-check" class="w-4 h-4 text-amber-400"></i>
+                            <span>Create & Activate Account</span>
+                        </button>
+                    </form>
+
+                    <!-- Active Staff Accounts List -->
+                    <div class="lg:col-span-7 flex flex-col justify-between">
+                        <div class="border border-slate-200 rounded-2xl overflow-hidden">
+                            <div class="bg-slate-50 px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Authorized Staff Accounts</span>
+                                <span id="staff-count-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">3 Accounts</span>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-white border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                                            <th class="py-2.5 px-4">Staff Member</th>
+                                            <th class="py-2.5 px-4">Username</th>
+                                            <th class="py-2.5 px-4">Role & Scope</th>
+                                            <th class="py-2.5 px-4 text-right">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="staff-accounts-table-body" class="divide-y divide-slate-100 text-xs sm:text-sm">
+                                        <!-- Populated dynamically -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-2.5 flex items-center gap-1.5">
+                            <i data-lucide="info" class="w-3.5 h-3.5 text-indigo-500"></i>
+                            <span>Newly created accounts are synced and can immediately sign in via the Organizer Login modal.</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Top Organizer Controls & Metrics -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Card 1: Slot Capacity Configuration (Admin Only Editable) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 flex flex-col justify-between relative">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <h3 class="font-display font-bold text-slate-900 text-base">Slot Capacity Limit</h3>
+                            <span id="slot-limit-scope-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-semibold">
+                                <i data-lucide="sliders" class="w-3 h-3"></i>
+                                <span>Editable</span>
+                            </span>
+                        </div>
+                        <p id="slot-limit-helper-desc" class="text-xs text-slate-500 mt-1">Adjust the maximum number of scholarship slots available for this cycle.</p>
+                    </div>
+
+                    <div class="mt-5 space-y-3">
+                        <div class="flex items-center gap-2">
+                            <input type="number" id="admin-max-slots-input" min="1" max="1000" value="5"
+                                class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
+                            <button id="admin-update-slots-btn" onclick="updateMaxSlots()" class="bg-navy-900 hover:bg-navy-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-sm font-semibold px-4 py-2 rounded-xl transition whitespace-nowrap">
+                                Update Limit
+                            </button>
+                        </div>
+                        <p id="admin-slot-feedback" class="text-xs text-slate-500">
+                            Currently <strong id="admin-slots-summary" class="text-slate-800">0 / 5</strong> slots occupied.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Card 2: Quick Stats Overview -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 grid grid-cols-3 gap-4 items-center">
+                    <div class="text-center p-3 rounded-xl bg-slate-50 border border-slate-100">
+                        <span class="block text-xs font-medium text-slate-500">Registered</span>
+                        <span id="stat-total-registered" class="font-display text-2xl font-extrabold text-navy-900 mt-1 block">0</span>
+                    </div>
+                    <div class="text-center p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+                        <span class="block text-xs font-medium text-emerald-700">Verified</span>
+                        <span id="stat-verified-count" class="font-display text-2xl font-extrabold text-emerald-700 mt-1 block">0</span>
+                    </div>
+                    <div class="text-center p-3 rounded-xl bg-amber-50/70 border border-amber-100">
+                        <span class="block text-xs font-medium text-amber-700">Waitlisted</span>
+                        <span id="stat-waitlist-count" class="font-display text-2xl font-extrabold text-amber-700 mt-1 block">0</span>
+                    </div>
+                </div>
+
+                <!-- Card 3: Data Actions (Export & Role-Scoped Tools) -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-display font-bold text-slate-900 text-base">Data & Testing Tools</h3>
+                            <span class="p-2 bg-amber-50 text-amber-600 rounded-xl">
+                                <i data-lucide="database" class="w-4 h-4"></i>
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Export applicant records to CSV or simulate slot capacity scenarios.</p>
+                    </div>
+
+                    <div class="mt-5 flex flex-wrap gap-2">
+                        <button onclick="exportToCSV()" class="flex-1 inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2.5 rounded-xl transition">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span>Export CSV</span>
+                        </button>
+                        <button id="btn-simulate-fill" onclick="simulateFillSlots()" class="inline-flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2.5 rounded-xl transition" title="Fill remaining slots with sample data to test Waitlist">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-amber-600"></i>
+                            <span>Fill Slots</span>
+                        </button>
+                        <button id="btn-reset-demo" onclick="openResetModal()" class="inline-flex items-center justify-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-3 py-2.5 rounded-xl transition">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span>Reset</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Registered Applicants Table Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div class="p-6 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div>
+                        <h3 class="font-display text-lg font-bold text-slate-900">Registered Scholarship Applicants</h3>
+                        <p id="applicants-table-subtitle" class="text-xs text-slate-500 mt-0.5">Deleting or rejecting an applicant immediately releases their slot back into the live pool.</p>
+                    </div>
+
+                    <!-- Search & Filter Bar -->
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <div class="relative">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="admin-search" oninput="renderAdminTable()" placeholder="Search name, ref ID, school..."
+                                class="pl-9 pr-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 w-full sm:w-64">
+                        </div>
+                        <select id="admin-status-filter" onchange="renderAdminTable()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                            <option value="ALL">All Statuses</option>
+                            <option value="Slot Reserved">Slot Reserved</option>
+                            <option value="Verified Scholar">Verified Scholar</option>
+                            <option value="Rejected">Rejected</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Responsive Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3.5 px-4">Ref ID</th>
+                                <th class="py-3.5 px-4">Applicant</th>
+                                <th class="py-3.5 px-4">Academic Info</th>
+                                <th class="py-3.5 px-4">Income Bracket</th>
+                                <th class="py-3.5 px-4">Status</th>
+                                <th class="py-3.5 px-4 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="applicants-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Populated dynamically via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Empty State -->
+                <div id="admin-empty-state" class="hidden py-12 px-4 text-center">
+                    <i data-lucide="inbox" class="w-10 h-10 text-slate-300 mx-auto mb-2"></i>
+                    <p class="text-sm font-medium text-slate-600">No matching applicants found.</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Try clearing your search filter or switch to the Applicant Portal to submit an entry.</p>
+                </div>
+            </div>
+
+            <!-- Waitlist Table Card (Shown if waitlist has entries) -->
+            <div id="admin-waitlist-section" class="hidden bg-white rounded-2xl shadow-sm border border-amber-200/80 overflow-hidden">
+                <div class="p-5 bg-amber-50/60 border-b border-amber-200/80 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <i data-lucide="clock" class="w-5 h-5 text-amber-600"></i>
+                        <div>
+                            <h4 class="font-display font-bold text-slate-900 text-base">Priority Waitlist Queue</h4>
+                            <p class="text-xs text-slate-600">Applicants waiting for a slot to open up.</p>
+                        </div>
+                    </div>
+                    <span id="waitlist-badge-pill" class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold">0 Waiting</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                                <th class="py-3 px-4">Queue #</th>
+                                <th class="py-3 px-4">Name</th>
+                                <th class="py-3 px-4">Email</th>
+                                <th class="py-3 px-4">Institution</th>
+                                <th class="py-3 px-4">Joined</th>
+                                <th class="py-3 px-4 text-right">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="waitlist-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- =========================================================
+         MODALS (Organizer Login, Change Password, Spinner, Detail, Confirm)
+         ========================================================= -->
+
+    <!-- Organizer Login Authentication Modal -->
+    <div id="admin-login-modal" class="hidden fixed inset-0 z-50 bg-navy-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <!-- Top Header -->
+            <div class="bg-navy-900 text-white px-6 py-5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="p-2 rounded-xl bg-amber-500/20 border border-amber-400/30 text-amber-400">
+                        <i data-lucide="lock" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-display font-bold text-lg leading-tight">MicroSlot Staff Login</h4>
+                        <p class="text-xs text-slate-300">Role-Based Scholarship Administration Portal</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeLoginModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Login Form Body -->
+            <form onsubmit="handleAdminLogin(event)" class="p-6 space-y-4">
+                <!-- Login Error Message -->
+                <div id="login-error-box" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-3 text-xs flex items-center gap-2">
+                    <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 flex-shrink-0"></i>
+                    <span id="login-error-text">Invalid staff username or password.</span>
+                </div>
+
+                <div>
+                    <label for="login-username" class="block text-xs font-semibold text-slate-700 mb-1.5">Username</label>
+                    <div class="relative">
+                        <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="login-username" required autocomplete="username" placeholder="Enter staff username"
+                            class="w-full rounded-xl border border-slate-300 pl-10 pr-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-navy-700 focus:border-transparent">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="login-password" class="block text-xs font-semibold text-slate-700 mb-1.5">Password</label>
+                    <div class="relative">
+                        <i data-lucide="key" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input type="password" id="login-password" required autocomplete="current-password" placeholder="Enter password"
+                            class="w-full rounded-xl border border-slate-300 pl-10 pr-10 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-navy-700 focus:border-transparent">
+                        <button type="button" onclick="togglePasswordVisibility('login-password', 'login-eye-icon')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 p-1">
+                            <i id="login-eye-icon" data-lucide="eye" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeLoginModal()" class="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold shadow-sm transition flex items-center gap-2">
+                        <i data-lucide="unlock" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>Sign In to Dashboard</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- First-Time Admin Setup Modal -->
+    <div id="initial-setup-modal" class="hidden fixed inset-0 z-50 bg-navy-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="bg-navy-900 text-white px-6 py-5 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="p-2 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-400">
+                        <i data-lucide="shield-plus" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-display font-bold text-lg leading-tight">First-Time Admin Setup</h4>
+                        <p class="text-xs text-slate-300">Create your Admin credentials</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeInitialSetupModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-navy-800 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="handleInitialAdminSetup(event)" class="p-6 space-y-4">
+                <div class="bg-indigo-50 border border-indigo-200 text-indigo-900 rounded-xl p-3 text-xs leading-relaxed">
+                    Your password will be immediately hashed with <strong>SHA-256 + random salt</strong> before saving.
+                </div>
+                <div id="setup-error-box" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl p-3 text-xs"></div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Administrator Full Name *</label>
+                    <input type="text" id="setup-fullname" required placeholder="e.g., Scholarship Director"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy-700">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Admin Username *</label>
+                    <input type="text" id="setup-username" required minlength="3" placeholder="e.g., director"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy-700">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Master Password (min 6 chars) *</label>
+                    <input type="password" id="setup-password" required minlength="6" placeholder="Choose a strong password"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-navy-700">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeInitialSetupModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold shadow-sm">Initialize Admin Account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Change Admin Password Modal -->
+    <div id="change-password-modal" class="hidden fixed inset-0 z-50 bg-navy-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="key-round" class="w-4 h-4 text-amber-600"></i>
+                    <h4 class="font-display font-bold text-base text-slate-900">Change Organizer Password</h4>
+                </div>
+                <button onclick="closeChangePasswordModal()" class="p-1 rounded-lg text-slate-400 hover:text-slate-700">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form onsubmit="handleChangePassword(event)" class="p-6 space-y-4">
+                <div id="cp-feedback" class="hidden rounded-xl p-3 text-xs border"></div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Current Password</label>
+                    <input type="password" id="cp-current" required placeholder="Enter current password"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">New Password (min 6 characters)</label>
+                    <input type="password" id="cp-new" required minlength="6" placeholder="Enter new password"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Confirm New Password</label>
+                    <input type="password" id="cp-confirm" required minlength="6" placeholder="Re-type new password"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeChangePasswordModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold">Save New Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- Real-Time Slot Verification Processing Overlay -->
+    <div id="verifying-modal" class="hidden fixed inset-0 z-50 bg-navy-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 text-center space-y-4">
+            <div class="w-12 h-12 rounded-full border-4 border-indigo-100 border-t-indigo-600 animate-spin-fast mx-auto"></div>
+            <div>
+                <h4 class="font-display font-bold text-lg text-slate-900">Verifying Slot Availability...</h4>
+                <p class="text-xs text-slate-500 mt-1">Checking real-time grant quota & validating duplicate records.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Applicant Detail Inspector Modal -->
+    <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-navy-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full overflow-hidden">
+            <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <div>
+                    <span id="modal-ref-id" class="font-mono text-xs font-bold text-indigo-600"></span>
+                    <h4 id="modal-applicant-name" class="font-display font-bold text-lg text-slate-900"></h4>
+                </div>
+                <button onclick="closeDetailModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-sm max-h-[75vh] overflow-y-auto" id="modal-detail-body">
+                <!-- Injected dynamically -->
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeDetailModal()" class="px-4 py-2 rounded-xl bg-navy-900 text-white text-xs font-semibold hover:bg-navy-800">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Modal (Replaces native window.confirm) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-navy-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+            <div class="flex items-start gap-3.5">
+                <div class="p-2.5 rounded-xl bg-rose-100 text-rose-600 flex-shrink-0">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h4 id="confirm-modal-title" class="font-display font-bold text-base text-slate-900">Confirm Action</h4>
+                    <p id="confirm-modal-desc" class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed"></p>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2.5 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50">Cancel</button>
+                <button id="confirm-modal-action-btn" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200/80 py-6 mt-auto no-print">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+            <p>© 2026 MicroSlot Scholarship System. Real-Time Slot Quota Registration Portal.</p>
+            <p class="flex items-center gap-1.5">
+                <span id="footer-sync-dot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span id="footer-sync-text">Connecting Sync...</span>
+            </p>
+        </div>
+    </footer>
+
+    <!-- =========================================================
+         FIREBASE SDK & REAL-TIME ATOMIC SLOT SYNC + 3-ROLE RBAC
+         ========================================================= -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc,
+            deleteDoc,
+            onSnapshot,
+            collection,
+            runTransaction
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        /**
+         * FIREBASE CONFIGURATION FOR GITHUB PAGES DEPLOYMENT:
+         * Replace `null` below with your Firebase Web App config object from:
+         * Firebase Console -> Project Settings -> General -> Your Apps -> SDK setup
+         */
+        const MANUAL_FIREBASE_CONFIG = null;
+
+        const STORAGE_KEY_DATA = 'luminis_scholarship_data_v3';
+        const STORAGE_KEY_ACCOUNTS = 'luminis_staff_accounts_v4_hashed';
+
+        // Firebase runtime state
+        let db = null;
+        let auth = null;
+        let fbUser = null;
+        let useCloudSync = false;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'microslot-public-portal';
+
+        function withTimeout(promise, ms, label = 'Operation timed out') {
+            return Promise.race([
+                promise,
+                new Promise((_, reject) => setTimeout(() => reject(new Error(label)), ms))
+            ]);
+        }
+
+        /**
+         * Cryptographic Password Hashing (Salted SHA-256 via Web Crypto API)
+         */
+        function generateSaltHex(byteLength = 16) {
+            const bytes = new Uint8Array(byteLength);
+            crypto.getRandomValues(bytes);
+            return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function hashPasswordWithSalt(password, salt) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(`${salt}:${password}`);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hashBuffer), b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        async function verifyPasswordHash(password, salt, expectedHash) {
+            const computed = await hashPasswordWithSalt(password, salt);
+            return computed === expectedHash;
+        }
+
+        // In-memory active session (cleared on tab close/refresh)
+        let activeStaffSessionId = null;
+
+        const ROLE_CONFIG = {
+            admin: {
+                label: 'ADMIN',
+                scopeText: 'Full Access: Account Creation, Slot Limits & Applications',
+                badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+                tableBadgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
+                canCreateAccounts: true,
+                canEditSlotLimit: true,
+                canManageApplicants: true
+            },
+            registrar: {
+                label: 'REGISTRAR',
+                scopeText: 'Registrar Scope: Approve/Reject/Delete Applicants & Waitlist (No Account Creation or Slot Limit Edits)',
+                badgeClass: 'bg-indigo-500/25 text-indigo-200 border-indigo-400/40',
+                tableBadgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+                canCreateAccounts: false,
+                canEditSlotLimit: false,
+                canManageApplicants: true
+            },
+            viewer: {
+                label: 'VIEWER',
+                scopeText: 'Read-Only Auditor Scope: View Metrics, Inspect Applications & Export CSV',
+                badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+                tableBadgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                canCreateAccounts: false,
+                canEditSlotLimit: false,
+                canManageApplicants: false
+            }
+        };
+
+        const DEFAULT_STATE = {
+            maxSlots: 5,
+            applicants: [
+                {
+                    refId: 'SCH-2026-8412',
+                    slotNumber: 1,
+                    fullName: 'Elena Grace Mendoza',
+                    dob: '2004-05-14',
+                    email: 'elena.mendoza@up.edu.ph',
+                    phone: '+63 917 442 8810',
+                    school: 'University of the Philippines Diliman',
+                    course: 'BS Civil Engineering',
+                    yearLevel: '3rd Year (Junior)',
+                    gpa: '1.38 GWA',
+                    incomeBracket: '₱150,000 – ₱300,000 ($3,000 – $6,000)',
+                    statement: 'As a dedicated civil engineering student from a provincial family, this grant will fund my thesis fieldwork on sustainable flood-resilient housing.',
+                    status: 'Verified Scholar',
+                    submittedAt: 'Dec 11, 2026, 08:45 AM',
+                    createdAtMs: 1797007500000
+                },
+                {
+                    refId: 'SCH-2026-9104',
+                    slotNumber: 2,
+                    fullName: 'Marcus Vance Reyes',
+                    dob: '2005-09-22',
+                    email: 'mreyes@admu.edu.ph',
+                    phone: '+63 918 559 2011',
+                    school: 'Ateneo de Naga University',
+                    course: 'BS Computer Science',
+                    yearLevel: '2nd Year (Sophomore)',
+                    gpa: '3.88 / 4.00',
+                    incomeBracket: 'Below ₱150,000 / Under $3,000',
+                    statement: 'I aim to build accessible educational software for rural public schools. Receiving this scholarship relieves tuition pressure on my single-parent household.',
+                    status: 'Slot Reserved',
+                    submittedAt: 'Dec 11, 2026, 09:15 AM',
+                    createdAtMs: 1797009300000
+                }
+            ],
+            waitlist: []
+        };
+
+        let appState = loadLocalAppState();
+        let staffAccounts = loadLocalStaffAccounts();
+        let lastGeneratedReceipt = null;
+        let pendingConfirmCallback = null;
+
+        function setSyncBadge(mode, labelText, tooltipText = '') {
+            const pill = document.getElementById('cloud-sync-pill');
+            const dot = document.getElementById('cloud-sync-dot');
+            const label = document.getElementById('cloud-sync-label');
+            const footerText = document.getElementById('footer-sync-text');
+
+            if (pill && dot && label) {
+                if (mode === 'cloud') {
+                    pill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30';
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                } else if (mode === 'error') {
+                    pill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-400/30 cursor-help';
+                    dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+                } else {
+                    pill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/30';
+                    dot.className = 'w-2 h-2 rounded-full bg-sky-400';
+                }
+                label.textContent = labelText;
+                if (tooltipText) pill.title = tooltipText;
+            }
+            if (footerText) {
+                footerText.textContent = tooltipText ? `${labelText} (${tooltipText})` : labelText;
+            }
+        }
+
+        function loadLocalAppState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY_DATA);
+                if (saved) return JSON.parse(saved);
+            } catch (e) {}
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function saveLocalAppState() {
+            try {
+                localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
+            } catch (e) {}
+        }
+
+        function loadLocalStaffAccounts() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
+                if (saved !== null) {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            } catch (e) {}
+            return [];
+        }
+
+        function saveLocalStaffAccounts() {
+            try {
+                localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(staffAccounts));
+            } catch (e) {}
+        }
+
+        async function buildDefaultHashedAccounts() {
+            const defaultsPlain = [
+                { id: 'acc-admin-1', fullName: 'System Administrator', username: 'admin', pw: 'admin2026', role: 'admin', isPrimary: true },
+                { id: 'acc-reg-1', fullName: 'Lead Scholarship Registrar', username: 'registrar', pw: 'reg2026', role: 'registrar', isPrimary: false },
+                { id: 'acc-view-1', fullName: 'Committee Reviewer / Auditor', username: 'viewer', pw: 'view2026', role: 'viewer', isPrimary: false }
+            ];
+            const hashedAccounts = [];
+            for (const item of defaultsPlain) {
+                const salt = generateSaltHex();
+                const passwordHash = await hashPasswordWithSalt(item.pw, salt);
+                hashedAccounts.push({
+                    id: item.id,
+                    fullName: item.fullName,
+                    username: item.username,
+                    salt,
+                    passwordHash,
+                    role: item.role,
+                    isPrimary: item.isPrimary
+                });
+            }
+            return hashedAccounts;
+        }
+
+        async function ensureDefaultHashesInitialized() {
+            if (useCloudSync) return;
+            const existing = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
+            if (existing !== null) return;
+            staffAccounts = await buildDefaultHashedAccounts();
+            saveLocalStaffAccounts();
+        }
+
+        // Firestore Strict Path Helpers
+        function getConfigDocRef() {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'microslot_settings', 'quota_config');
+        }
+        function getApplicantsColRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'microslot_applicants');
+        }
+        function getApplicantDocRef(refId) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'microslot_applicants', refId);
+        }
+        function getWaitlistColRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'microslot_waitlist');
+        }
+        function getWaitlistDocRef(id) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'microslot_waitlist', id);
+        }
+        function getStaffColRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'microslot_staff');
+        }
+        function getStaffDocRef(id) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'microslot_staff', id);
+        }
+
+        /**
+         * Initialize Firebase Cloud Sync with timeout & clear diagnostics
+         */
+        async function initFirebaseCloudSync() {
+            let config = null;
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                try {
+                    config = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+                } catch (e) {}
+            } else if (MANUAL_FIREBASE_CONFIG) {
+                config = MANUAL_FIREBASE_CONFIG;
+            }
+
+            if (!config || !config.apiKey || config.apiKey === 'YOUR_API_KEY') {
+                useCloudSync = false;
+                setSyncBadge('local', 'Local Browser Mode');
+                await ensureDefaultHashesInitialized();
+                refreshUI();
+                return;
+            }
+
+            try {
+                const app = initializeApp(config);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await withTimeout(signInWithCustomToken(auth, __initial_auth_token), 8000, 'Custom token auth timed out');
+                } else {
+                    await withTimeout(signInAnonymously(auth), 8000, 'Anonymous Auth timed out — enable Anonymous sign-in & add GitHub domain in Firebase Console');
+                }
+                fbUser = auth.currentUser;
+                if (!fbUser) throw new Error('Firebase Auth did not return a user.');
+
+                // Verify Firestore read access with timeout
+                const cfgSnap = await withTimeout(
+                    getDoc(getConfigDocRef()),
+                    8000,
+                    'Firestore read timed out — check Firestore database creation & security rules'
+                );
+
+                useCloudSync = true;
+                setSyncBadge('cloud', 'Live Cloud Sync Active');
+
+                if (!cfgSnap.exists()) {
+                    await setDoc(getConfigDocRef(), { maxSlots: DEFAULT_STATE.maxSlots });
+                    for (const seedApp of DEFAULT_STATE.applicants) {
+                        await setDoc(getApplicantDocRef(seedApp.refId), seedApp);
+                    }
+                    const defaultStaff = await buildDefaultHashedAccounts();
+                    for (const acc of defaultStaff) {
+                        await setDoc(getStaffDocRef(acc.id), acc);
+                    }
+                }
+
+                // Subscribe to Real-Time Listeners
+                onSnapshot(getConfigDocRef(), (snap) => {
+                    if (snap.exists() && typeof snap.data().maxSlots === 'number') {
+                        appState.maxSlots = snap.data().maxSlots;
+                        refreshUI();
+                    }
+                }, (err) => {
+                    console.error('Config snapshot error:', err);
+                    setSyncBadge('error', 'Sync Rule Error', err.message);
+                });
+
+                onSnapshot(getApplicantsColRef(), (snap) => {
+                    const list = [];
+                    snap.forEach(d => list.push(d.data()));
+                    list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                    appState.applicants = list;
+                    refreshUI();
+                }, (err) => console.error('Applicants snapshot error:', err));
+
+                onSnapshot(getWaitlistColRef(), (snap) => {
+                    const list = [];
+                    snap.forEach(d => list.push(d.data()));
+                    list.sort((a, b) => (a.joinedAtMs || 0) - (b.joinedAtMs || 0));
+                    appState.waitlist = list;
+                    refreshUI();
+                }, (err) => console.error('Waitlist snapshot error:', err));
+
+                onSnapshot(getStaffColRef(), (snap) => {
+                    const list = [];
+                    snap.forEach(d => list.push(d.data()));
+                    staffAccounts = list;
+                    if (isAdminAuthenticated()) {
+                        updateAuthUI();
+                    }
+                }, (err) => console.error('Staff snapshot error:', err));
+
+            } catch (err) {
+                console.error('Firebase sync initialization failed:', err);
+                useCloudSync = false;
+                const reason = err?.code || err?.message || 'Check Firebase Auth / Authorized Domains';
+                setSyncBadge('error', 'Local Fallback (Sync Blocked)', reason);
+                await ensureDefaultHashesInitialized();
+                refreshUI();
+            }
+        }
+
+        function getCurrentSessionUser() {
+            if (!activeStaffSessionId) return null;
+            return staffAccounts.find(acc => acc.id === activeStaffSessionId) || null;
+        }
+
+        function isAdminAuthenticated() {
+            return getCurrentSessionUser() !== null;
+        }
+
+        function getCurrentPermissions() {
+            const user = getCurrentSessionUser();
+            if (!user) return { canCreateAccounts: false, canEditSlotLimit: false, canManageApplicants: false };
+            return ROLE_CONFIG[user.role] || ROLE_CONFIG.viewer;
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            lucide.createIcons();
+            updateAuthUI();
+            refreshUI();
+            await initFirebaseCloudSync();
+        });
+
+        function updateAuthUI() {
+            const currentUser = getCurrentSessionUser();
+            const authed = Boolean(currentUser);
+            const lockIcon = document.getElementById('tab-admin-lock-icon');
+
+            if (lockIcon) {
+                lockIcon.setAttribute('data-lucide', authed ? 'shield-check' : 'lock');
+                lockIcon.className = authed ? 'w-4 h-4 text-emerald-500' : 'w-4 h-4 text-amber-400';
+            }
+
+            if (!currentUser) return;
+
+            const roleMeta = ROLE_CONFIG[currentUser.role] || ROLE_CONFIG.viewer;
+
+            document.getElementById('session-display-name').textContent = currentUser.fullName;
+            document.getElementById('session-admin-user').textContent = currentUser.username;
+            document.getElementById('session-scope-summary').textContent = roleMeta.scopeText;
+
+            const roleBadge = document.getElementById('session-role-badge');
+            roleBadge.textContent = `ROLE: ${roleMeta.label}`;
+            roleBadge.className = `inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border uppercase tracking-wide ${roleMeta.badgeClass}`;
+
+            const userMgmtPanel = document.getElementById('admin-user-management-panel');
+            if (roleMeta.canCreateAccounts) {
+                userMgmtPanel.classList.remove('hidden');
+                renderStaffAccountsTable();
+            } else {
+                userMgmtPanel.classList.add('hidden');
+            }
+
+            const slotInput = document.getElementById('admin-max-slots-input');
+            const updateSlotsBtn = document.getElementById('admin-update-slots-btn');
+            const slotScopeBadge = document.getElementById('slot-limit-scope-badge');
+            const slotHelperDesc = document.getElementById('slot-limit-helper-desc');
+
+            if (roleMeta.canEditSlotLimit) {
+                slotInput.disabled = false;
+                updateSlotsBtn.disabled = false;
+                slotScopeBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-semibold';
+                slotScopeBadge.innerHTML = `<i data-lucide="sliders" class="w-3 h-3"></i><span>Admin Editable</span>`;
+                slotHelperDesc.textContent = 'Adjust the maximum number of scholarship slots available for this cycle.';
+            } else {
+                slotInput.disabled = true;
+                updateSlotsBtn.disabled = true;
+                slotScopeBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold';
+                slotScopeBadge.innerHTML = `<i data-lucide="lock" class="w-3 h-3 text-amber-600"></i><span>Admin Only</span>`;
+                slotHelperDesc.textContent = 'Slot limit modification is restricted to Administrators.';
+            }
+
+            const fillSlotsBtn = document.getElementById('btn-simulate-fill');
+            const resetDemoBtn = document.getElementById('btn-reset-demo');
+            const tableSubtitle = document.getElementById('applicants-table-subtitle');
+
+            if (roleMeta.canManageApplicants) {
+                fillSlotsBtn.classList.remove('hidden');
+                tableSubtitle.textContent = 'Deleting or rejecting an applicant immediately releases their slot back into the live pool.';
+            } else {
+                fillSlotsBtn.classList.add('hidden');
+                tableSubtitle.textContent = 'Read-only audit mode: inspect applicant records or export data to CSV.';
+            }
+
+            if (roleMeta.canCreateAccounts) {
+                resetDemoBtn.classList.remove('hidden');
+            } else {
+                resetDemoBtn.classList.add('hidden');
+            }
+
+            lucide.createIcons();
+        }
+
+        function refreshUI() {
+            if (!useCloudSync) saveLocalAppState();
+            const totalSlots = appState.maxSlots;
+            const activeApplicants = appState.applicants.filter(a => a.status !== 'Rejected');
+            const takenSlots = activeApplicants.length;
+            const remainingSlots = Math.max(0, totalSlots - takenSlots);
+            const percentRemaining = totalSlots > 0 ? Math.round((remainingSlots / totalSlots) * 100) : 0;
+
+            document.getElementById('slots-remaining-display').textContent = remainingSlots;
+            document.getElementById('slots-total-display').textContent = totalSlots;
+            document.getElementById('slots-taken-text').textContent = `${takenSlots} ${takenSlots === 1 ? 'slot' : 'slots'} claimed`;
+            document.getElementById('slots-percentage-text').textContent = `${percentRemaining}% available`;
+
+            const progressBar = document.getElementById('slot-progress-bar');
+            progressBar.style.width = `${percentRemaining}%`;
+
+            const statusBadge = document.getElementById('slot-status-badge');
+            progressBar.classList.remove('bg-emerald-600', 'bg-amber-500', 'bg-rose-600');
+            statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border';
+
+            if (remainingSlots === 0) {
+                progressBar.classList.add('bg-rose-600');
+                statusBadge.classList.add('bg-rose-100', 'text-rose-800', 'border-rose-200');
+                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-600"></span> REGISTRATION CLOSED (FULL)`;
+            } else if (remainingSlots <= Math.max(2, Math.ceil(totalSlots * 0.25))) {
+                progressBar.classList.add('bg-amber-500');
+                statusBadge.classList.add('bg-amber-100', 'text-amber-800', 'border-amber-200');
+                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span> ALMOST FULL — HURRY`;
+            } else {
+                progressBar.classList.add('bg-emerald-600');
+                statusBadge.classList.add('bg-emerald-100', 'text-emerald-800', 'border-emerald-200');
+                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> REGISTRATION OPEN`;
+            }
+
+            const receiptVisible = !document.getElementById('receipt-container').classList.contains('hidden');
+            const formContainer = document.getElementById('registration-form-container');
+            const fullContainer = document.getElementById('slots-full-container');
+
+            if (!receiptVisible) {
+                if (remainingSlots === 0) {
+                    formContainer.classList.add('hidden');
+                    fullContainer.classList.remove('hidden');
+                } else {
+                    formContainer.classList.remove('hidden');
+                    fullContainer.classList.add('hidden');
+                }
+            }
+
+            document.getElementById('admin-badge-count').textContent = takenSlots;
+            document.getElementById('admin-max-slots-input').value = totalSlots;
+            document.getElementById('admin-slots-summary').textContent = `${takenSlots} / ${totalSlots}`;
+            document.getElementById('stat-total-registered').textContent = appState.applicants.length;
+            document.getElementById('stat-verified-count').textContent = appState.applicants.filter(a => a.status === 'Verified Scholar').length;
+            document.getElementById('stat-waitlist-count').textContent = appState.waitlist.length;
+
+            renderAdminTable();
+            renderWaitlistTable();
+            updateAuthUI();
+            lucide.createIcons();
+        }
+
+        function switchView(viewName) {
+            const appView = document.getElementById('view-applicant');
+            const adminView = document.getElementById('view-admin');
+            const tabApp = document.getElementById('tab-applicant');
+            const tabAdmin = document.getElementById('tab-admin');
+
+            if (viewName === 'applicant') {
+                appView.classList.remove('hidden');
+                adminView.classList.add('hidden');
+                tabApp.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-navy-900 shadow-sm';
+                tabAdmin.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white';
+                refreshUI();
+            } else {
+                if (!isAdminAuthenticated()) {
+                    openLoginModal();
+                    return;
+                }
+                appView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                tabAdmin.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-navy-900 shadow-sm';
+                tabApp.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white';
+                refreshUI();
+            }
+        }
+
+        function openLoginModal() {
+            if (staffAccounts.length === 0) {
+                document.getElementById('setup-error-box').classList.add('hidden');
+                document.getElementById('setup-fullname').value = '';
+                document.getElementById('setup-username').value = '';
+                document.getElementById('setup-password').value = '';
+                document.getElementById('initial-setup-modal').classList.remove('hidden');
+                lucide.createIcons();
+                return;
+            }
+            document.getElementById('login-error-box').classList.add('hidden');
+            document.getElementById('login-username').value = '';
+            document.getElementById('login-password').value = '';
+            document.getElementById('admin-login-modal').classList.remove('hidden');
+            lucide.createIcons();
+            setTimeout(() => document.getElementById('login-username').focus(), 50);
+        }
+
+        function closeInitialSetupModal() {
+            document.getElementById('initial-setup-modal').classList.add('hidden');
+        }
+
+        async function handleInitialAdminSetup(event) {
+            event.preventDefault();
+            const fullName = document.getElementById('setup-fullname').value.trim();
+            const username = document.getElementById('setup-username').value.trim().toLowerCase();
+            const password = document.getElementById('setup-password').value;
+
+            const salt = generateSaltHex();
+            const passwordHash = await hashPasswordWithSalt(password, salt);
+            const newAdmin = {
+                id: 'acc-admin-' + Date.now(),
+                fullName,
+                username,
+                salt,
+                passwordHash,
+                role: 'admin',
+                isPrimary: true
+            };
+            staffAccounts = [newAdmin];
+            if (useCloudSync && fbUser) {
+                await setDoc(getStaffDocRef(newAdmin.id), newAdmin);
+            } else {
+                saveLocalStaffAccounts();
+            }
+            activeStaffSessionId = newAdmin.id;
+            closeInitialSetupModal();
+            switchView('admin');
+        }
+
+        function closeLoginModal() {
+            document.getElementById('admin-login-modal').classList.add('hidden');
+        }
+
+        function togglePasswordVisibility(inputId, iconId) {
+            const input = document.getElementById(inputId);
+            const icon = document.getElementById(iconId);
+            if (!input || !icon) return;
+            const isPassword = input.type === 'password';
+            input.type = isPassword ? 'text' : 'password';
+            icon.setAttribute('data-lucide', isPassword ? 'eye-off' : 'eye');
+            lucide.createIcons();
+        }
+
+        async function handleAdminLogin(event) {
+            event.preventDefault();
+            const username = document.getElementById('login-username').value.trim().toLowerCase();
+            const password = document.getElementById('login-password').value;
+            const errorBox = document.getElementById('login-error-box');
+            const errorText = document.getElementById('login-error-text');
+
+            const candidateUser = staffAccounts.find(
+                acc => acc.username.toLowerCase() === username
+            );
+
+            let isValid = false;
+            if (candidateUser && candidateUser.salt && candidateUser.passwordHash) {
+                isValid = await verifyPasswordHash(password, candidateUser.salt, candidateUser.passwordHash);
+            }
+
+            if (!isValid) {
+                errorText.textContent = 'Invalid staff username or password. Please verify your credentials.';
+                errorBox.classList.remove('hidden');
+                return;
+            }
+
+            activeStaffSessionId = candidateUser.id;
+            closeLoginModal();
+            switchView('admin');
+        }
+
+        function handleAdminLogout() {
+            activeStaffSessionId = null;
+            switchView('applicant');
+        }
+
+        function openChangePasswordModal() {
+            const feedback = document.getElementById('cp-feedback');
+            feedback.classList.add('hidden');
+            document.getElementById('cp-current').value = '';
+            document.getElementById('cp-new').value = '';
+            document.getElementById('cp-confirm').value = '';
+            document.getElementById('change-password-modal').classList.remove('hidden');
+        }
+
+        function closeChangePasswordModal() {
+            document.getElementById('change-password-modal').classList.add('hidden');
+        }
+
+        async function handleChangePassword(event) {
+            event.preventDefault();
+            const currentUser = getCurrentSessionUser();
+            if (!currentUser) return;
+
+            const currentPw = document.getElementById('cp-current').value;
+            const newPw = document.getElementById('cp-new').value;
+            const confirmPw = document.getElementById('cp-confirm').value;
+            const feedback = document.getElementById('cp-feedback');
+
+            const currentValid = await verifyPasswordHash(currentPw, currentUser.salt, currentUser.passwordHash);
+            if (!currentValid) {
+                feedback.textContent = 'Current password is incorrect.';
+                feedback.className = 'rounded-xl p-3 text-xs border bg-rose-50 border-rose-200 text-rose-800';
+                feedback.classList.remove('hidden');
+                return;
+            }
+
+            if (newPw !== confirmPw) {
+                feedback.textContent = 'New password and confirmation do not match.';
+                feedback.className = 'rounded-xl p-3 text-xs border bg-rose-50 border-rose-200 text-rose-800';
+                feedback.classList.remove('hidden');
+                return;
+            }
+
+            const targetAcc = staffAccounts.find(acc => acc.id === currentUser.id);
+            if (targetAcc) {
+                const newSalt = generateSaltHex();
+                targetAcc.salt = newSalt;
+                targetAcc.passwordHash = await hashPasswordWithSalt(newPw, newSalt);
+                if (useCloudSync && fbUser) {
+                    await setDoc(getStaffDocRef(targetAcc.id), targetAcc);
+                } else {
+                    saveLocalStaffAccounts();
+                }
+            }
+
+            feedback.textContent = 'Password updated & re-hashed with SHA-256!';
+            feedback.className = 'rounded-xl p-3 text-xs border bg-emerald-50 border-emerald-200 text-emerald-800';
+            feedback.classList.remove('hidden');
+            setTimeout(() => closeChangePasswordModal(), 900);
+        }
+
+        async function handleCreateUserAccount(event) {
+            event.preventDefault();
+            const perms = getCurrentPermissions();
+            if (!perms.canCreateAccounts) return;
+
+            const fullName = document.getElementById('new-user-fullname').value.trim();
+            const username = document.getElementById('new-user-username').value.trim().toLowerCase();
+            const password = document.getElementById('new-user-password').value;
+            const role = document.getElementById('new-user-role').value;
+            const feedback = document.getElementById('create-user-feedback');
+
+            if (staffAccounts.some(acc => acc.username.toLowerCase() === username)) {
+                feedback.textContent = `Username "${username}" already exists. Choose a different username.`;
+                feedback.className = 'rounded-xl p-2.5 text-xs border bg-rose-50 border-rose-200 text-rose-800';
+                feedback.classList.remove('hidden');
+                return;
+            }
+
+            const salt = generateSaltHex();
+            const passwordHash = await hashPasswordWithSalt(password, salt);
+            const newAcc = {
+                id: 'acc-' + Date.now(),
+                fullName,
+                username,
+                salt,
+                passwordHash,
+                role,
+                isPrimary: false
+            };
+
+            if (useCloudSync && fbUser) {
+                await setDoc(getStaffDocRef(newAcc.id), newAcc);
+            } else {
+                staffAccounts.push(newAcc);
+                saveLocalStaffAccounts();
+            }
+
+            document.getElementById('new-user-fullname').value = '';
+            document.getElementById('new-user-username').value = '';
+            document.getElementById('new-user-password').value = '';
+
+            feedback.textContent = `Account "${username}" (${role.toUpperCase()}) created with salted SHA-256 hash.`;
+            feedback.className = 'rounded-xl p-2.5 text-xs border bg-emerald-50 border-emerald-200 text-emerald-800';
+            feedback.classList.remove('hidden');
+
+            renderStaffAccountsTable();
+        }
+
+        function renderStaffAccountsTable() {
+            const tbody = document.getElementById('staff-accounts-table-body');
+            const badge = document.getElementById('staff-count-badge');
+            const currentUser = getCurrentSessionUser();
+            if (!tbody) return;
+
+            badge.textContent = `${staffAccounts.length} ${staffAccounts.length === 1 ? 'Account' : 'Accounts'}`;
+
+            tbody.innerHTML = staffAccounts.map(acc => {
+                const roleInfo = ROLE_CONFIG[acc.role] || ROLE_CONFIG.viewer;
+                const isSelf = currentUser && currentUser.id === acc.id;
+                const canDelete = !acc.isPrimary && !isSelf;
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-2.5 px-4 font-medium text-slate-900">
+                            ${escapeHTML(acc.fullName)}
+                            ${isSelf ? '<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">YOU</span>' : ''}
+                        </td>
+                        <td class="py-2.5 px-4 font-mono text-xs text-slate-600">${escapeHTML(acc.username)}</td>
+                        <td class="py-2.5 px-4">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${roleInfo.tableBadgeClass}">
+                                ${roleInfo.label}
+                            </span>
+                        </td>
+                        <td class="py-2.5 px-4 text-right">
+                            ${canDelete ? `
+                                <button onclick="deleteStaffAccount('${acc.id}')" class="text-rose-600 hover:text-rose-800 text-xs font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 transition">
+                                    Remove
+                                </button>
+                            ` : `
+                                <span class="text-[11px] text-slate-400 italic">${acc.isPrimary ? 'Default' : 'Active'}</span>
+                            `}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function deleteStaffAccount(accountId) {
+            const perms = getCurrentPermissions();
+            if (!perms.canCreateAccounts) return;
+            if (useCloudSync && fbUser) {
+                await deleteDoc(getStaffDocRef(accountId));
+            } else {
+                staffAccounts = staffAccounts.filter(acc => acc.id !== accountId);
+                saveLocalStaffAccounts();
+                renderStaffAccountsTable();
+            }
+        }
+
+        function updateCharCount(textarea) {
+            const count = textarea.value.length;
+            const counter = document.getElementById('char-counter');
+            counter.textContent = `${count} / 500 chars (min 30)`;
+            counter.className = count >= 30 ? 'text-xs text-emerald-600 font-medium' : 'text-xs text-slate-400';
+        }
+
+        function showAlert(type, title, message) {
+            const banner = document.getElementById('form-alert-banner');
+            const icon = document.getElementById('form-alert-icon');
+            const titleEl = document.getElementById('form-alert-title');
+            const msgEl = document.getElementById('form-alert-message');
+
+            banner.className = 'rounded-2xl p-4 border flex items-start gap-3 transition-all';
+            if (type === 'error') {
+                banner.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
+                icon.setAttribute('data-lucide', 'alert-circle');
+            } else if (type === 'warning') {
+                banner.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-900');
+                icon.setAttribute('data-lucide', 'alert-triangle');
+            } else {
+                banner.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
+                icon.setAttribute('data-lucide', 'check-circle-2');
+            }
+
+            titleEl.textContent = title;
+            msgEl.textContent = message;
+            banner.classList.remove('hidden');
+            lucide.createIcons();
+            banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function hideAlert() {
+            document.getElementById('form-alert-banner').classList.add('hidden');
+        }
+
+        function validateRegistrationForm() {
+            let isValid = true;
+            const fields = [
+                { id: 'fullName', check: v => v.trim().length >= 2 },
+                { id: 'dob', check: v => v.trim().length > 0 },
+                { id: 'email', check: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) },
+                { id: 'phone', check: v => v.trim().length >= 7 },
+                { id: 'school', check: v => v.trim().length >= 2 },
+                { id: 'course', check: v => v.trim().length >= 2 },
+                { id: 'yearLevel', check: v => v.trim().length > 0 },
+                { id: 'gpa', check: v => v.trim().length >= 1 },
+                { id: 'incomeBracket', check: v => v.trim().length > 0 },
+                { id: 'statement', check: v => v.trim().length >= 30 }
+            ];
+
+            fields.forEach(f => {
+                const el = document.getElementById(f.id);
+                const errEl = document.getElementById(`err-${f.id}`);
+                const ok = f.check(el.value);
+                if (!ok) {
+                    isValid = false;
+                    el.classList.add('border-rose-500', 'ring-1', 'ring-rose-500');
+                    if (errEl) errEl.classList.remove('hidden');
+                } else {
+                    el.classList.remove('border-rose-500', 'ring-1', 'ring-rose-500');
+                    if (errEl) errEl.classList.add('hidden');
+                }
+            });
+
+            const certify = document.getElementById('certify');
+            const errCertify = document.getElementById('err-certify');
+            if (!certify.checked) {
+                isValid = false;
+                errCertify.classList.remove('hidden');
+            } else {
+                errCertify.classList.add('hidden');
+            }
+
+            return isValid;
+        }
+
+        /**
+         * Atomic Slot Verification & Registration (Firestore Transaction + Local Fallback)
+         */
+        async function handleRegistrationSubmit(event) {
+            event.preventDefault();
+            hideAlert();
+
+            if (!validateRegistrationForm()) {
+                showAlert('error', 'Incomplete or Invalid Fields', 'Please review the highlighted fields below before submitting your scholarship application.');
+                return;
+            }
+
+            const verifyingModal = document.getElementById('verifying-modal');
+            verifyingModal.classList.remove('hidden');
+
+            const emailVal = document.getElementById('email').value.trim().toLowerCase();
+            const duplicate = appState.applicants.some(
+                a => a.email.toLowerCase() === emailVal && a.status !== 'Rejected'
+            );
+
+            if (duplicate) {
+                verifyingModal.classList.add('hidden');
+                showAlert('warning', 'Duplicate Application Detected', `An active scholarship slot is already registered under ${emailVal}.`);
+                return;
+            }
+
+            const refId = 'SCH-2026-' + Math.floor(1000 + Math.random() * 9000);
+            const nowStr = new Date().toLocaleString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            const baseRecord = {
+                refId,
+                slotNumber: 1,
+                fullName: document.getElementById('fullName').value.trim(),
+                dob: document.getElementById('dob').value,
+                email: document.getElementById('email').value.trim(),
+                phone: document.getElementById('phone').value.trim(),
+                school: document.getElementById('school').value.trim(),
+                course: document.getElementById('course').value.trim(),
+                yearLevel: document.getElementById('yearLevel').value,
+                gpa: document.getElementById('gpa').value.trim(),
+                incomeBracket: document.getElementById('incomeBracket').value,
+                statement: document.getElementById('statement').value.trim(),
+                status: 'Slot Reserved',
+                submittedAt: nowStr,
+                createdAtMs: Date.now()
+            };
+
+            try {
+                if (useCloudSync && fbUser) {
+                    await runTransaction(db, async (transaction) => {
+                        const cfgSnap = await transaction.get(getConfigDocRef());
+                        const maxSlots = cfgSnap.exists() ? cfgSnap.data().maxSlots : appState.maxSlots;
+                        const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
+                        if (activeCount >= maxSlots) {
+                            throw new Error('QUOTA_REACHED');
+                        }
+                        baseRecord.slotNumber = activeCount + 1;
+                        transaction.set(getApplicantDocRef(refId), baseRecord);
+                    });
+                } else {
+                    await new Promise(r => setTimeout(r, 450));
+                    appState = loadLocalAppState();
+                    const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
+                    if (activeCount >= appState.maxSlots) {
+                        throw new Error('QUOTA_REACHED');
+                    }
+                    baseRecord.slotNumber = activeCount + 1;
+                    appState.applicants.unshift(baseRecord);
+                    saveLocalAppState();
+                }
+
+                verifyingModal.classList.add('hidden');
+                lastGeneratedReceipt = baseRecord;
+                displayReceipt(baseRecord);
+                refreshUI();
+            } catch (err) {
+                verifyingModal.classList.add('hidden');
+                if (err && err.message === 'QUOTA_REACHED') {
+                    refreshUI();
+                    showAlert('error', 'Slot Verification Failed — Quota Reached', 'Sorry! The last available scholarship slot was claimed just moments ago. You may join the Priority Waitlist below.');
+                } else {
+                    showAlert('error', 'Submission Error', 'Could not complete slot verification. Please check your connection and try again.');
+                }
+            }
+        }
+
+        function displayReceipt(record) {
+            document.getElementById('rec-ref-id').textContent = record.refId;
+            document.getElementById('rec-timestamp').textContent = record.submittedAt;
+            document.getElementById('rec-name').textContent = record.fullName;
+            document.getElementById('rec-dob').textContent = record.dob || 'N/A';
+            document.getElementById('rec-email').textContent = record.email;
+            document.getElementById('rec-phone').textContent = record.phone;
+            document.getElementById('rec-slot-num').textContent = `Slot #${record.slotNumber || 1} of ${appState.maxSlots} (Verified)`;
+            document.getElementById('rec-school').textContent = record.school;
+            document.getElementById('rec-course-year').textContent = `${record.course} — ${record.yearLevel}`;
+            document.getElementById('rec-gpa').textContent = record.gpa;
+            document.getElementById('rec-income').textContent = record.incomeBracket;
+            document.getElementById('rec-statement').textContent = `"${record.statement}"`;
+
+            document.getElementById('registration-form-container').classList.add('hidden');
+            document.getElementById('slots-full-container').classList.add('hidden');
+            document.getElementById('receipt-container').classList.remove('hidden');
+            lucide.createIcons();
+            document.getElementById('receipt-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function registerAnotherApplicant() {
+            document.getElementById('scholarship-form').reset();
+            document.getElementById('char-counter').textContent = '0 / 500 chars (min 30)';
+            document.getElementById('receipt-container').classList.add('hidden');
+            hideAlert();
+            refreshUI();
+        }
+
+        function copyReferenceId() {
+            const refText = document.getElementById('rec-ref-id').textContent;
+            const tempInput = document.createElement('input');
+            tempInput.value = refText;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            const btnText = document.getElementById('copy-ref-btn-text');
+            btnText.textContent = 'Copied!';
+            setTimeout(() => {
+                btnText.textContent = 'Copy Reference ID';
+            }, 2000);
+        }
+
+        async function handleWaitlistSubmit(event) {
+            event.preventDefault();
+            const name = document.getElementById('wl-name').value.trim();
+            const email = document.getElementById('wl-email').value.trim();
+            const school = document.getElementById('wl-school').value.trim();
+
+            if (!name || !email || !school) return;
+
+            const alreadyWaitlisted = appState.waitlist.some(w => w.email.toLowerCase() === email.toLowerCase());
+            if (alreadyWaitlisted) {
+                showAlert('warning', 'Already on Waitlist', 'This email address is already queued on the priority waitlist.');
+                return;
+            }
+
+            const entry = {
+                id: 'WL-' + Date.now(),
+                name,
+                email,
+                school,
+                joinedAt: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                joinedAtMs: Date.now()
+            };
+
+            if (useCloudSync && fbUser) {
+                await setDoc(getWaitlistDocRef(entry.id), entry);
+            } else {
+                appState.waitlist.push(entry);
+                saveLocalAppState();
+                refreshUI();
+            }
+
+            document.getElementById('waitlist-form-box').classList.add('hidden');
+            document.getElementById('waitlist-success-box').classList.remove('hidden');
+            document.getElementById('waitlist-confirm-text').textContent =
+                `You are currently #${appState.waitlist.length + (useCloudSync ? 1 : 0)} in the priority queue under ${email}.`;
+        }
+
+        async function updateMaxSlots() {
+            const perms = getCurrentPermissions();
+            if (!perms.canEditSlotLimit) return;
+
+            const input = document.getElementById('admin-max-slots-input');
+            const newLimit = parseInt(input.value, 10);
+            const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
+
+            if (isNaN(newLimit) || newLimit < 1) {
+                input.value = appState.maxSlots;
+                return;
+            }
+
+            if (newLimit < activeCount) {
+                showConfirmModal(
+                    'Slot Limit Below Active Registrants',
+                    `You currently have ${activeCount} active slot holders. Please reject or remove applicants first, or set the limit to at least ${activeCount}.`,
+                    () => closeConfirmModal()
+                );
+                input.value = appState.maxSlots;
+                return;
+            }
+
+            if (useCloudSync && fbUser) {
+                await setDoc(getConfigDocRef(), { maxSlots: newLimit }, { merge: true });
+            } else {
+                appState.maxSlots = newLimit;
+                refreshUI();
+            }
+        }
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('applicants-table-body');
+            const emptyState = document.getElementById('admin-empty-state');
+            if (!tbody) return;
+
+            const search = (document.getElementById('admin-search')?.value || '').toLowerCase();
+            const statusFilter = document.getElementById('admin-status-filter')?.value || 'ALL';
+            const perms = getCurrentPermissions();
+
+            const filtered = appState.applicants.filter(app => {
+                const matchesSearch =
+                    app.fullName.toLowerCase().includes(search) ||
+                    app.refId.toLowerCase().includes(search) ||
+                    app.school.toLowerCase().includes(search) ||
+                    app.email.toLowerCase().includes(search);
+                const matchesStatus = statusFilter === 'ALL' || app.status === statusFilter;
+                return matchesSearch && matchesStatus;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map(app => {
+                let statusBadge = 'bg-indigo-100 text-indigo-800';
+                if (app.status === 'Verified Scholar') statusBadge = 'bg-emerald-100 text-emerald-800';
+                if (app.status === 'Rejected') statusBadge = 'bg-rose-100 text-rose-800';
+
+                return `
+                    <tr class="hover:bg-slate-50/90 transition">
+                        <td class="py-3.5 px-4 font-mono text-xs font-bold text-indigo-700 whitespace-nowrap">${escapeHTML(app.refId)}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="font-semibold text-slate-900">${escapeHTML(app.fullName)}</div>
+                            <div class="text-xs text-slate-500">${escapeHTML(app.email)}</div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="text-xs font-medium text-slate-800">${escapeHTML(app.school)}</div>
+                            <div class="text-[11px] text-slate-500">${escapeHTML(app.course)} • GPA: ${escapeHTML(app.gpa)}</div>
+                        </td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600">${escapeHTML(app.incomeBracket)}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusBadge}">
+                                ${escapeHTML(app.status)}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
+                            <button onclick="inspectApplicant('${app.refId}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
+                                View
+                            </button>
+                            ${perms.canManageApplicants ? `
+                                ${app.status !== 'Verified Scholar' ? `
+                                    <button onclick="setApplicantStatus('${app.refId}', 'Verified Scholar')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition">
+                                        Verify
+                                    </button>
+                                ` : ''}
+                                ${app.status !== 'Rejected' ? `
+                                    <button onclick="setApplicantStatus('${app.refId}', 'Rejected')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">
+                                        Reject
+                                    </button>
+                                ` : ''}
+                                <button onclick="confirmDeleteApplicant('${app.refId}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+                                    Delete
+                                </button>
+                            ` : ''}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function setApplicantStatus(refId, newStatus) {
+            const perms = getCurrentPermissions();
+            if (!perms.canManageApplicants) return;
+
+            const target = appState.applicants.find(a => a.refId === refId);
+            if (!target) return;
+
+            if (target.status === 'Rejected' && newStatus !== 'Rejected') {
+                const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
+                if (activeCount >= appState.maxSlots) {
+                    showConfirmModal(
+                        'No Available Slots',
+                        'Cannot re-activate this applicant because all scholarship slots are currently occupied.',
+                        () => closeConfirmModal()
+                    );
+                    return;
+                }
+            }
+
+            if (useCloudSync && fbUser) {
+                await setDoc(getApplicantDocRef(refId), { status: newStatus }, { merge: true });
+            } else {
+                target.status = newStatus;
+                refreshUI();
+            }
+        }
+
+        function confirmDeleteApplicant(refId) {
+            const perms = getCurrentPermissions();
+            if (!perms.canManageApplicants) return;
+
+            showConfirmModal(
+                'Delete Applicant Record?',
+                `Removing ${refId} will permanently erase their entry and immediately release their scholarship slot back to the public registration pool.`,
+                async () => {
+                    if (useCloudSync && fbUser) {
+                        await deleteDoc(getApplicantDocRef(refId));
+                    } else {
+                        appState.applicants = appState.applicants.filter(a => a.refId !== refId);
+                        refreshUI();
+                    }
+                    closeConfirmModal();
+                }
+            );
+        }
+
+        function renderWaitlistTable() {
+            const section = document.getElementById('admin-waitlist-section');
+            const tbody = document.getElementById('waitlist-table-body');
+            const badge = document.getElementById('waitlist-badge-pill');
+            if (!section || !tbody) return;
+
+            if (appState.waitlist.length === 0) {
+                section.classList.add('hidden');
+                return;
+            }
+
+            section.classList.remove('hidden');
+            badge.textContent = `${appState.waitlist.length} Waiting`;
+            const perms = getCurrentPermissions();
+
+            tbody.innerHTML = appState.waitlist.map((w, idx) => `
+                <tr class="hover:bg-amber-50/30 transition">
+                    <td class="py-3 px-4 font-bold text-amber-700 text-xs">#${idx + 1}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-900">${escapeHTML(w.name)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-600">${escapeHTML(w.email)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-700">${escapeHTML(w.school)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-500">${escapeHTML(w.joinedAt)}</td>
+                    <td class="py-3 px-4 text-right">
+                        ${perms.canManageApplicants ? `
+                            <button onclick="promoteWaitlistEntry('${w.id}')" class="px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold transition">
+                                Promote to Slot
+                            </button>
+                        ` : '<span class="text-xs text-slate-400">Read-Only</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function promoteWaitlistEntry(waitlistId) {
+            const perms = getCurrentPermissions();
+            if (!perms.canManageApplicants) return;
+
+            const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
+            if (activeCount >= appState.maxSlots) {
+                showConfirmModal(
+                    'All Slots Currently Full',
+                    'Release or reject an existing slot holder (or ask an Admin to increase the slot limit) before promoting from the waitlist.',
+                    () => closeConfirmModal()
+                );
+                return;
+            }
+
+            const entry = appState.waitlist.find(w => w.id === waitlistId);
+            if (!entry) return;
+
+            const promotedRecord = {
+                refId: 'SCH-2026-' + Math.floor(1000 + Math.random() * 9000),
+                slotNumber: activeCount + 1,
+                fullName: entry.name,
+                dob: '2005-01-01',
+                email: entry.email,
+                phone: 'Pending Verification',
+                school: entry.school,
+                course: 'Waitlist Promoted Scholar',
+                yearLevel: '1st Year (Incoming Freshman)',
+                gpa: 'Pending',
+                incomeBracket: 'Pending Verification',
+                statement: 'Promoted from priority waitlist by scholarship registrar.',
+                status: 'Slot Reserved',
+                submittedAt: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                createdAtMs: Date.now()
+            };
+
+            if (useCloudSync && fbUser) {
+                await setDoc(getApplicantDocRef(promotedRecord.refId), promotedRecord);
+                await deleteDoc(getWaitlistDocRef(waitlistId));
+            } else {
+                appState.applicants.unshift(promotedRecord);
+                appState.waitlist = appState.waitlist.filter(w => w.id !== waitlistId);
+                refreshUI();
+            }
+        }
+
+        function inspectApplicant(refId) {
+            const app = appState.applicants.find(a => a.refId === refId);
+            if (!app) return;
+
+            document.getElementById('modal-ref-id').textContent = app.refId;
+            document.getElementById('modal-applicant-name').textContent = app.fullName;
+            document.getElementById('modal-detail-body').innerHTML = `
+                <div class="grid grid-cols-2 gap-3 text-xs">
+                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Status</span><strong class="text-slate-900">${escapeHTML(app.status)}</strong></div>
+                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Submitted</span><strong class="text-slate-900">${escapeHTML(app.submittedAt)}</strong></div>
+                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Date of Birth</span><strong class="text-slate-900">${escapeHTML(app.dob || 'N/A')}</strong></div>
+                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Phone</span><strong class="text-slate-900">${escapeHTML(app.phone)}</strong></div>
+                    <div class="col-span-2 bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Email</span><strong class="text-slate-900">${escapeHTML(app.email)}</strong></div>
+                    <div class="col-span-2 bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Institution & Program</span><strong class="text-slate-900">${escapeHTML(app.school)} — ${escapeHTML(app.course)} (${escapeHTML(app.yearLevel)})</strong></div>
+                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">GPA / GWA</span><strong class="text-slate-900">${escapeHTML(app.gpa)}</strong></div>
+                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Household Income</span><strong class="text-slate-900">${escapeHTML(app.incomeBracket)}</strong></div>
+                </div>
+                <div class="bg-indigo-50/60 border border-indigo-100 p-3.5 rounded-xl text-xs">
+                    <span class="text-indigo-700 font-semibold block mb-1">Statement of Purpose</span>
+                    <p class="text-slate-700 leading-relaxed">${escapeHTML(app.statement)}</p>
+                </div>
+            `;
+            document.getElementById('detail-modal').classList.remove('hidden');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+        }
+
+        async function simulateFillSlots() {
+            const perms = getCurrentPermissions();
+            if (!perms.canManageApplicants) return;
+
+            const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
+            const needed = Math.max(0, appState.maxSlots - activeCount);
+            if (needed === 0) return;
+
+            const sampleNames = ['Camille Bautista', 'Rafael Soriano', 'Bianca Navarro', 'Gabriel Lim', 'Sofia Morales', 'Daniel Cruz'];
+            for (let i = 0; i < needed; i++) {
+                const name = sampleNames[i % sampleNames.length] + ` #${i + 1}`;
+                const simRec = {
+                    refId: 'SCH-2026-' + Math.floor(1000 + Math.random() * 9000),
+                    slotNumber: activeCount + i + 1,
+                    fullName: name,
+                    dob: '2004-08-19',
+                    email: `student${Date.now()}${i}@university.edu.ph`,
+                    phone: '+63 917 000 1122',
+                    school: 'Polytechnic State University',
+                    course: 'BS Information Technology',
+                    yearLevel: '2nd Year (Sophomore)',
+                    gpa: '1.50 GWA',
+                    incomeBracket: '₱150,000 – ₱300,000 ($3,000 – $6,000)',
+                    statement: 'Simulated applicant entry created to test zero-slot capacity and waitlist behavior.',
+                    status: 'Slot Reserved',
+                    submittedAt: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                    createdAtMs: Date.now() + i
+                };
+                if (useCloudSync && fbUser) {
+                    await setDoc(getApplicantDocRef(simRec.refId), simRec);
+                } else {
+                    appState.applicants.unshift(simRec);
+                }
+            }
+            if (!useCloudSync) refreshUI();
+        }
+
+        function openResetModal() {
+            const perms = getCurrentPermissions();
+            if (!perms.canCreateAccounts) return;
+
+            showConfirmModal(
+                'Reset MicroSlot Demo Data?',
+                'This will restore the default 5-slot quota and initial sample applicants. Staff accounts will remain intact.',
+                async () => {
+                    if (useCloudSync && fbUser) {
+                        for (const a of appState.applicants) {
+                            await deleteDoc(getApplicantDocRef(a.refId));
+                        }
+                        for (const w of appState.waitlist) {
+                            await deleteDoc(getWaitlistDocRef(w.id));
+                        }
+                        await setDoc(getConfigDocRef(), { maxSlots: DEFAULT_STATE.maxSlots });
+                        for (const seedApp of DEFAULT_STATE.applicants) {
+                            await setDoc(getApplicantDocRef(seedApp.refId), seedApp);
+                        }
+                    } else {
+                        appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                        saveLocalAppState();
+                        refreshUI();
+                    }
+                    closeConfirmModal();
+                }
+            );
+        }
+
+        function exportToCSV() {
+            const headers = ['Ref ID', 'Full Name', 'DOB', 'Email', 'Phone', 'School', 'Course', 'Year Level', 'GPA', 'Income Bracket', 'Status', 'Submitted At'];
+            const rows = appState.applicants.map(a => [
+                a.refId, a.fullName, a.dob || '', a.email, a.phone, a.school, a.course, a.yearLevel, a.gpa, a.incomeBracket, a.status, a.submittedAt
+            ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(','));
+
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `MicroSlot_Applicants_${new Date().toISOString().slice(0, 10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function showConfirmModal(title, desc, onConfirm) {
+            document.getElementById('confirm-modal-title').textContent = title;
+            document.getElementById('confirm-modal-desc').textContent = desc;
+            pendingConfirmCallback = onConfirm;
+            const actionBtn = document.getElementById('confirm-modal-action-btn');
+            actionBtn.onclick = () => {
+                if (typeof pendingConfirmCallback === 'function') pendingConfirmCallback();
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            pendingConfirmCallback = null;
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // Expose handlers globally for inline HTML event attributes
+        Object.assign(window, {
+            switchView,
+            hideAlert,
+            handleWaitlistSubmit,
+            handleRegistrationSubmit,
+            updateCharCount,
+            registerAnotherApplicant,
+            copyReferenceId,
+            openChangePasswordModal,
+            closeChangePasswordModal,
+            handleChangePassword,
+            handleAdminLogout,
+            handleCreateUserAccount,
+            deleteStaffAccount,
+            updateMaxSlots,
+            exportToCSV,
+            simulateFillSlots,
+            openResetModal,
+            renderAdminTable,
+            inspectApplicant,
+            setApplicantStatus,
+            confirmDeleteApplicant,
+            promoteWaitlistEntry,
+            openLoginModal,
+            closeLoginModal,
+            togglePasswordVisibility,
+            handleAdminLogin,
+            closeInitialSetupModal,
+            handleInitialAdminSetup,
+            closeDetailModal,
+            closeConfirmModal
+        });
+    </script>
+</body>
+</html>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter & Plus Jakarta Sans -->
