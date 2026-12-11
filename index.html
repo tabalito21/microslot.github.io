@@ -1073,7 +1073,97 @@
         };
 
         const STORAGE_KEY_DATA = 'luminis_scholarship_data_v3';
-// ... existing code ... -->
+        const STORAGE_KEY_ACCOUNTS = 'luminis_staff_accounts_v4_hashed';
+        const STORAGE_KEY_FB_CONFIG = 'microslot_firebase_custom_config_v1';
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'microslot-portal';
+
+        let db = null;
+        let auth = null;
+        let fbUser = null;
+        let useCloudSync = false;
+        let activeStaffSessionId = null;
+        let lastSyncDiagnostic = 'Initializing connection...';
+
+        const ROLE_PERMISSIONS = {
+            admin: {
+                label: 'ADMIN',
+                scopeSummary: 'Full Access: Account Creation, Slot Limits & Applications',
+                canCreateAccounts: true,
+                canEditSlotLimit: true,
+                canManageApplicants: true
+            },
+            registrar: {
+                label: 'REGISTRAR',
+                scopeSummary: 'Operational Scope: Manage Applicants & Waitlist (No Account Creation / Slot Limit Edits)',
+                canCreateAccounts: false,
+                canEditSlotLimit: false,
+                canManageApplicants: true
+            },
+            viewer: {
+                label: 'VIEWER',
+                scopeSummary: 'Read-Only Audit Scope: Inspect Applications & Export CSV',
+                canCreateAccounts: false,
+                canEditSlotLimit: false,
+                canManageApplicants: false
+            }
+        };
+
+        const SEED_ACCOUNTS = [
+            {
+                id: 'acc-admin-1',
+                fullName: 'System Administrator',
+                username: 'admin',
+                rawPassword: 'admin2026',
+                role: 'admin',
+                isPrimary: true
+            },
+            {
+                id: 'acc-reg-1',
+                fullName: 'Lead Scholarship Registrar',
+                username: 'registrar',
+                rawPassword: 'reg2026',
+                role: 'registrar',
+                isPrimary: false
+            },
+            {
+                id: 'acc-view-1',
+                fullName: 'Committee Reviewer / Auditor',
+                username: 'viewer',
+                rawPassword: 'view2026',
+                role: 'viewer',
+                isPrimary: false
+            }
+        ];
+
+        const DEFAULT_STATE = {
+            maxSlots: 5,
+            applicants: [
+                {
+                    refId: 'SCH-2026-8412',
+                    slotNumber: 1,
+                    fullName: 'Elena Grace Mendoza',
+                    dob: '2004-05-14',
+                    email: 'elena.mendoza@up.edu.ph',
+                    phone: '+63 917 442 8810',
+                    school: 'University of the Philippines Diliman',
+                    course: 'BS Civil Engineering',
+                    yearLevel: '3rd Year (Junior)',
+                    gpa: '1.38 GWA',
+                    incomeBracket: '₱150,000 – ₱300,000 ($3,000 – $6,000)',
+                    statement: 'As a dedicated civil engineering student, this grant will fund my structural materials research and thesis fieldwork on flood-resilient rural housing.',
+                    status: 'Verified Scholar',
+                    submittedAt: 'Dec 11, 2026, 08:45 AM'
+                },
+                {
+                    refId: 'SCH-2026-9104',
+                    slotNumber: 2,
+                    fullName: 'Marcus Vance Reyes',
+                    dob: '2005-09-22',
+                    email: 'mreyes@admu.edu.ph',
+                    phone: '+63 918 559 2011',
+                    school: 'Ateneo de Naga University',
+                    course: 'BS Computer Science',
+                    yearLevel: '2nd Year (Sophomore)',
                     gpa: '3.88 / 4.00',
                     incomeBracket: 'Below ₱150,000 / Under $3,000',
                     statement: 'Coming from a rural province, I want to build accessible educational software for public schools while relieving my parents of tuition expenses.',
