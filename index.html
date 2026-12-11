@@ -38,7 +38,6 @@
         }
     </script>
     <style>
-        /* Custom animations & print styles */
         @keyframes pulse-subtle {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.65; }
@@ -96,10 +95,10 @@
 
             <!-- Sync Status Pill + View Switcher Tabs -->
             <div class="flex items-center gap-3">
-                <span id="cloud-sync-pill" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30">
+                <button type="button" onclick="openFirebaseConfigModal()" id="cloud-sync-pill" title="Click to configure or inspect Firebase Cloud Sync" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30 hover:bg-amber-500/25 transition cursor-pointer">
                     <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
                     <span id="cloud-sync-label">Connecting Sync...</span>
-                </span>
+                </button>
 
                 <div class="flex items-center bg-navy-800 p-1 rounded-xl border border-navy-700">
                     <button id="tab-applicant" onclick="switchView('applicant')" class="flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-navy-900 shadow-sm">
@@ -126,7 +125,6 @@
             
             <!-- Live Slot Availability Banner Card -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8 relative overflow-hidden">
-                <!-- Subtle decorative corner accent -->
                 <div class="absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl from-indigo-50 via-amber-50/40 to-transparent rounded-bl-full pointer-events-none"></div>
 
                 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6 relative z-10">
@@ -978,6 +976,61 @@
         </div>
     </div>
 
+    <!-- Firebase Cloud Sync Configuration & Diagnostics Modal -->
+    <div id="firebase-config-modal" class="hidden fixed inset-0 z-50 bg-navy-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+            <div class="bg-navy-900 text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 rounded-xl bg-sky-500/20 border border-sky-400/30 text-sky-300">
+                        <i data-lucide="cloud" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-display font-bold text-base">Firebase Cloud Sync Setup & Diagnostics</h4>
+                        <p class="text-xs text-slate-300">Connect GitHub Pages to Firestore for live multi-device sync</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeFirebaseConfigModal()" class="p-1 rounded-lg text-slate-400 hover:text-white">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-6 space-y-4 text-xs">
+                <div id="fb-diag-box" class="rounded-xl p-3 border bg-slate-50 border-slate-200 text-slate-700">
+                    <strong>Current Status:</strong> <span id="fb-diag-status">Checking...</span>
+                </div>
+
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-amber-900 space-y-1">
+                    <p class="font-bold">3 Required Checklist Items in Firebase Console:</p>
+                    <ol class="list-decimal pl-4 space-y-0.5">
+                        <li><strong>Authentication → Sign-in method:</strong> Enable <strong>Anonymous</strong>.</li>
+                        <li><strong>Authentication → Settings → Authorized domains:</strong> Add <code>tabalito21.github.io</code>.</li>
+                        <li><strong>Firestore Database → Rules:</strong> Allow read/write when <code>request.auth != null</code>.</li>
+                    </ol>
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Paste Your Firebase Config (JSON or JS Snippet)</label>
+                    <textarea id="fb-config-input" rows="5" placeholder='{"apiKey": "AIza...", "authDomain": "...", "projectId": "...", "appId": "..."}'
+                        class="w-full rounded-xl border border-slate-300 p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600"></textarea>
+                    <p id="fb-config-msg" class="hidden mt-1.5 font-medium"></p>
+                </div>
+
+                <div class="flex items-center justify-between pt-2">
+                    <button type="button" onclick="clearSavedFirebaseConfig()" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold">
+                        Reset Config
+                    </button>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="closeFirebaseConfigModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 font-semibold hover:bg-slate-50">
+                            Close
+                        </button>
+                        <button type="button" onclick="saveAndReconnectFirebase()" class="px-4 py-2 rounded-xl bg-navy-900 hover:bg-navy-800 text-white font-semibold">
+                            Save & Connect Sync
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Footer -->
     <footer class="bg-white border-t border-slate-200/80 py-6 mt-auto no-print">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
@@ -1007,555 +1060,483 @@
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         /**
-         * FIREBASE CONFIGURATION FOR GITHUB PAGES DEPLOYMENT:
-         * Replace `null` below with your Firebase Web App config object from:
-         * Firebase Console -> Project Settings -> General -> Your Apps -> SDK setup
+         * FIREBASE CONFIGURATION FOR GITHUB PAGES DEPLOYMENT (`microslot-portal`)
          */
-       const firebaseConfig = {
-  apiKey: "AIzaSyA92G4950rm7zmwzFLOan2_EOh0R5rbdO4",
-  authDomain: "microslot-portal.firebaseapp.com",
-  projectId: "microslot-portal",
-  storageBucket: "microslot-portal.firebasestorage.app",
-  messagingSenderId: "720581609663",
-  appId: "1:720581609663:web:dc2357859d59d6d1871e0a",
-  measurementId: "G-DZM9ZZHCN6"
-};
-
-        const STORAGE_KEY_DATA = 'luminis_scholarship_data_v3';
-        const STORAGE_KEY_ACCOUNTS = 'luminis_staff_accounts_v4_hashed';
-
-        // Firebase runtime state
-        let db = null;
-        let auth = null;
-        let fbUser = null;
-        let useCloudSync = false;
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'microslot-public-portal';
-
-        function withTimeout(promise, ms, label = 'Operation timed out') {
-            return Promise.race([
-                promise,
-                new Promise((_, reject) => setTimeout(() => reject(new Error(label)), ms))
-            ]);
-        }
-
-        /**
-         * Cryptographic Password Hashing (Salted SHA-256 via Web Crypto API)
-         */
-        function generateSaltHex(byteLength = 16) {
-            const bytes = new Uint8Array(byteLength);
-            crypto.getRandomValues(bytes);
-            return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-        }
-
-        async function hashPasswordWithSalt(password, salt) {
-            const encoder = new TextEncoder();
-            const data = encoder.encode(`${salt}:${password}`);
-            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-            return Array.from(new Uint8Array(hashBuffer), b => b.toString(16).padStart(2, '0')).join('');
-        }
-
-        async function verifyPasswordHash(password, salt, expectedHash) {
-            const computed = await hashPasswordWithSalt(password, salt);
-            return computed === expectedHash;
-        }
-
-        // In-memory active session (cleared on tab close/refresh)
-        let activeStaffSessionId = null;
-
-        const ROLE_CONFIG = {
-            admin: {
-                label: 'ADMIN',
-                scopeText: 'Full Access: Account Creation, Slot Limits & Applications',
-                badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
-                tableBadgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
-                canCreateAccounts: true,
-                canEditSlotLimit: true,
-                canManageApplicants: true
-            },
-            registrar: {
-                label: 'REGISTRAR',
-                scopeText: 'Registrar Scope: Approve/Reject/Delete Applicants & Waitlist (No Account Creation or Slot Limit Edits)',
-                badgeClass: 'bg-indigo-500/25 text-indigo-200 border-indigo-400/40',
-                tableBadgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
-                canCreateAccounts: false,
-                canEditSlotLimit: false,
-                canManageApplicants: true
-            },
-            viewer: {
-                label: 'VIEWER',
-                scopeText: 'Read-Only Auditor Scope: View Metrics, Inspect Applications & Export CSV',
-                badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
-                tableBadgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
-                canCreateAccounts: false,
-                canEditSlotLimit: false,
-                canManageApplicants: false
-            }
+        const MANUAL_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyA92G4950rm7zmwzFLOan2_EOh0R5rbdO4",
+            authDomain: "microslot-portal.firebaseapp.com",
+            projectId: "microslot-portal",
+            storageBucket: "microslot-portal.firebasestorage.app",
+            messagingSenderId: "720581609663",
+            appId: "1:720581609663:web:dc2357859d59d6d1871e0a",
+            measurementId: "G-DZM9ZZHCN6"
         };
 
-        const DEFAULT_STATE = {
-            maxSlots: 5,
-            applicants: [
-                {
-                    refId: 'SCH-2026-8412',
-                    slotNumber: 1,
-                    fullName: 'Elena Grace Mendoza',
-                    dob: '2004-05-14',
-                    email: 'elena.mendoza@up.edu.ph',
-                    phone: '+63 917 442 8810',
-                    school: 'University of the Philippines Diliman',
-                    course: 'BS Civil Engineering',
-                    yearLevel: '3rd Year (Junior)',
-                    gpa: '1.38 GWA',
-                    incomeBracket: '₱150,000 – ₱300,000 ($3,000 – $6,000)',
-                    statement: 'As a dedicated civil engineering student from a provincial family, this grant will fund my thesis fieldwork on sustainable flood-resilient housing.',
-                    status: 'Verified Scholar',
-                    submittedAt: 'Dec 11, 2026, 08:45 AM',
-                    createdAtMs: 1797007500000
-                },
-                {
-                    refId: 'SCH-2026-9104',
-                    slotNumber: 2,
-                    fullName: 'Marcus Vance Reyes',
-                    dob: '2005-09-22',
-                    email: 'mreyes@admu.edu.ph',
-                    phone: '+63 918 559 2011',
-                    school: 'Ateneo de Naga University',
-                    course: 'BS Computer Science',
-                    yearLevel: '2nd Year (Sophomore)',
+        const STORAGE_KEY_DATA = 'luminis_scholarship_data_v3';
+// ... existing code ... -->
                     gpa: '3.88 / 4.00',
                     incomeBracket: 'Below ₱150,000 / Under $3,000',
-                    statement: 'I aim to build accessible educational software for rural public schools. Receiving this scholarship relieves tuition pressure on my single-parent household.',
+                    statement: 'Coming from a rural province, I want to build accessible educational software for public schools while relieving my parents of tuition expenses.',
                     status: 'Slot Reserved',
-                    submittedAt: 'Dec 11, 2026, 09:15 AM',
-                    createdAtMs: 1797009300000
+                    submittedAt: 'Dec 11, 2026, 09:15 AM'
                 }
             ],
             waitlist: []
         };
 
-        let appState = loadLocalAppState();
-        let staffAccounts = loadLocalStaffAccounts();
-        let lastGeneratedReceipt = null;
+        let appState = loadLocalState();
+        let staffAccounts = loadLocalAccounts();
+        let currentReceiptRefId = '';
         let pendingConfirmCallback = null;
 
-        function setSyncBadge(mode, labelText, tooltipText = '') {
-            const pill = document.getElementById('cloud-sync-pill');
-            const dot = document.getElementById('cloud-sync-dot');
-            const label = document.getElementById('cloud-sync-label');
-            const footerText = document.getElementById('footer-sync-text');
-
-            if (pill && dot && label) {
-                if (mode === 'cloud') {
-                    pill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30';
-                    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-                } else if (mode === 'error') {
-                    pill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-400/30 cursor-help';
-                    dot.className = 'w-2 h-2 rounded-full bg-rose-400';
-                } else {
-                    pill.className = 'hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/30';
-                    dot.className = 'w-2 h-2 rounded-full bg-sky-400';
-                }
-                label.textContent = labelText;
-                if (tooltipText) pill.title = tooltipText;
-            }
-            if (footerText) {
-                footerText.textContent = tooltipText ? `${labelText} (${tooltipText})` : labelText;
-            }
+        // =========================================================
+        // CRYPTOGRAPHIC HASHING HELPERS (WEB CRYPTO API - SHA-256)
+        // =========================================================
+        function generateSaltHex(byteLength = 16) {
+            const bytes = new Uint8Array(byteLength);
+            crypto.getRandomValues(bytes);
+            return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
         }
 
-        function loadLocalAppState() {
-            try {
-                const saved = localStorage.getItem(STORAGE_KEY_DATA);
-                if (saved) return JSON.parse(saved);
-            } catch (e) {}
-            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        async function sha256Hex(message) {
+            const msgBuffer = new TextEncoder().encode(message);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
         }
 
-        function saveLocalAppState() {
-            try {
-                localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
-            } catch (e) {}
-        }
-
-        function loadLocalStaffAccounts() {
-            try {
-                const saved = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
-                if (saved !== null) {
-                    const parsed = JSON.parse(saved);
-                    if (Array.isArray(parsed)) return parsed;
-                }
-            } catch (e) {}
-            return [];
-        }
-
-        function saveLocalStaffAccounts() {
-            try {
-                localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(staffAccounts));
-            } catch (e) {}
-        }
-
-        async function buildDefaultHashedAccounts() {
-            const defaultsPlain = [
-                { id: 'acc-admin-1', fullName: 'System Administrator', username: 'admin', pw: 'admin2026', role: 'admin', isPrimary: true },
-                { id: 'acc-reg-1', fullName: 'Lead Scholarship Registrar', username: 'registrar', pw: 'reg2026', role: 'registrar', isPrimary: false },
-                { id: 'acc-view-1', fullName: 'Committee Reviewer / Auditor', username: 'viewer', pw: 'view2026', role: 'viewer', isPrimary: false }
-            ];
-            const hashedAccounts = [];
-            for (const item of defaultsPlain) {
-                const salt = generateSaltHex();
-                const passwordHash = await hashPasswordWithSalt(item.pw, salt);
-                hashedAccounts.push({
-                    id: item.id,
-                    fullName: item.fullName,
-                    username: item.username,
-                    salt,
-                    passwordHash,
-                    role: item.role,
-                    isPrimary: item.isPrimary
-                });
-            }
-            return hashedAccounts;
+        async function hashPasswordWithSalt(password, salt) {
+            return await sha256Hex(`${salt}:${password}`);
         }
 
         async function ensureDefaultHashesInitialized() {
-            if (useCloudSync) return;
-            const existing = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
-            if (existing !== null) return;
-            staffAccounts = await buildDefaultHashedAccounts();
-            saveLocalStaffAccounts();
+            let accounts = loadLocalAccounts();
+            if (!accounts || accounts.length === 0) {
+                const seeded = [];
+                for (const item of SEED_ACCOUNTS) {
+                    const salt = generateSaltHex(16);
+                    const passwordHash = await hashPasswordWithSalt(item.rawPassword, salt);
+                    seeded.push({
+                        id: item.id,
+                        fullName: item.fullName,
+                        username: item.username,
+                        salt,
+                        passwordHash,
+                        role: item.role,
+                        isPrimary: item.isPrimary
+                    });
+                }
+                staffAccounts = seeded;
+                saveLocalAccounts();
+            }
         }
 
-        // Firestore Strict Path Helpers
-        function getConfigDocRef() {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'microslot_settings', 'quota_config');
-        }
-        function getApplicantsColRef() {
-            return collection(db, 'artifacts', appId, 'public', 'data', 'microslot_applicants');
-        }
-        function getApplicantDocRef(refId) {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'microslot_applicants', refId);
-        }
-        function getWaitlistColRef() {
-            return collection(db, 'artifacts', appId, 'public', 'data', 'microslot_waitlist');
-        }
-        function getWaitlistDocRef(id) {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'microslot_waitlist', id);
-        }
-        function getStaffColRef() {
-            return collection(db, 'artifacts', appId, 'public', 'data', 'microslot_staff');
-        }
-        function getStaffDocRef(id) {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'microslot_staff', id);
+        // =========================================================
+        // STORAGE & CLOUD FIRESTORE SYNC LAYER
+        // =========================================================
+        function loadLocalAccounts() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed;
+                }
+            } catch (e) {
+                console.warn('Could not read staff accounts from localStorage', e);
+            }
+            return [];
         }
 
-        /**
-         * Initialize Firebase Cloud Sync with timeout & clear diagnostics
-         */
-        async function initFirebaseCloudSync() {
-            let config = null;
+        function saveLocalAccounts() {
+            try {
+                localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(staffAccounts));
+            } catch (e) {
+                console.warn('Could not persist staff accounts locally', e);
+            }
+        }
+
+        function loadLocalState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_DATA);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed.maxSlots === 'number' && Array.isArray(parsed.applicants)) {
+                        return {
+                            maxSlots: parsed.maxSlots,
+                            applicants: parsed.applicants,
+                            waitlist: Array.isArray(parsed.waitlist) ? parsed.waitlist : []
+                        };
+                    }
+                }
+            } catch (e) {
+                console.warn('LocalStorage unavailable, using in-memory session state.', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function saveLocalState() {
+            try {
+                localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(appState));
+            } catch (e) {
+                console.warn('Could not persist state to localStorage.', e);
+            }
+        }
+
+        function getActiveFirebaseConfig() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY_FB_CONFIG);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+                }
+            } catch (e) {}
+
             if (typeof __firebase_config !== 'undefined' && __firebase_config) {
                 try {
-                    config = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+                    const parsed = JSON.parse(__firebase_config);
+                    if (parsed && parsed.apiKey) return parsed;
                 } catch (e) {}
-            } else if (MANUAL_FIREBASE_CONFIG) {
-                config = MANUAL_FIREBASE_CONFIG;
             }
 
-            if (!config || !config.apiKey || config.apiKey === 'YOUR_API_KEY') {
+            if (MANUAL_FIREBASE_CONFIG && MANUAL_FIREBASE_CONFIG.apiKey) {
+                return MANUAL_FIREBASE_CONFIG;
+            }
+            return null;
+        }
+
+        function updateSyncStatusUI(mode, text, diagnosticDetail = '') {
+            lastSyncDiagnostic = diagnosticDetail || text;
+            const pill = document.getElementById('cloud-sync-pill');
+            const dot = document.getElementById('cloud-sync-dot');
+            const label = document.getElementById('cloud-sync-label');
+            const fDot = document.getElementById('footer-sync-dot');
+            const fText = document.getElementById('footer-sync-text');
+
+            if (label) label.textContent = text;
+            if (fText) fText.textContent = diagnosticDetail || text;
+
+            if (mode === 'cloud') {
+                pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 hover:bg-emerald-500/30 transition cursor-pointer';
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+                if (fDot) fDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+            } else if (mode === 'connecting') {
+                pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30 hover:bg-amber-500/25 transition cursor-pointer';
+                dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                if (fDot) fDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+            } else {
+                pill.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/20 text-rose-200 border border-rose-400/30 hover:bg-rose-500/30 transition cursor-pointer';
+                dot.className = 'w-2 h-2 rounded-full bg-rose-400';
+                if (fDot) fDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+            }
+        }
+
+        function getSettingsDocRef() {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'quota');
+        }
+
+        function getApplicantsCollectionRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'applicants');
+        }
+
+        function getWaitlistCollectionRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'waitlist');
+        }
+
+        function getStaffCollectionRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'staff');
+        }
+
+        async function initFirebaseSync() {
+            const config = getActiveFirebaseConfig();
+            if (!config) {
                 useCloudSync = false;
-                setSyncBadge('local', 'Local Browser Mode');
-                await ensureDefaultHashesInitialized();
-                refreshUI();
+                updateSyncStatusUI('local', 'Local Mode (Setup Cloud)', 'No Firebase config found — running on local browser storage.');
                 return;
             }
 
+            updateSyncStatusUI('connecting', 'Connecting Sync...', `Connecting to Firebase project "${config.projectId}"...`);
+
+            const timeoutTimer = setTimeout(() => {
+                if (!useCloudSync) {
+                    updateSyncStatusUI(
+                        'local',
+                        'Sync Timeout (Click Info)',
+                        'Connection timed out. Ensure Anonymous Auth is enabled & tabalito21.github.io is in Firebase Authorized Domains.'
+                    );
+                }
+            }, 8000);
+
             try {
                 const app = initializeApp(config);
-                db = getFirestore(app);
                 auth = getAuth(app);
+                db = getFirestore(app);
 
                 if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await withTimeout(signInWithCustomToken(auth, __initial_auth_token), 8000, 'Custom token auth timed out');
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    fbUser = cred.user;
                 } else {
-                    await withTimeout(signInAnonymously(auth), 8000, 'Anonymous Auth timed out — enable Anonymous sign-in & add GitHub domain in Firebase Console');
+                    const cred = await signInAnonymously(auth);
+                    fbUser = cred.user;
                 }
-                fbUser = auth.currentUser;
-                if (!fbUser) throw new Error('Firebase Auth did not return a user.');
 
-                // Verify Firestore read access with timeout
-                const cfgSnap = await withTimeout(
-                    getDoc(getConfigDocRef()),
-                    8000,
-                    'Firestore read timed out — check Firestore database creation & security rules'
-                );
+                // Ensure quota settings document exists
+                const settingsRef = getSettingsDocRef();
+                const settingsSnap = await getDoc(settingsRef);
+                if (!settingsSnap.exists()) {
+                    await setDoc(settingsRef, { maxSlots: appState.maxSlots });
+                }
 
-                useCloudSync = true;
-                setSyncBadge('cloud', 'Live Cloud Sync Active');
-
-                if (!cfgSnap.exists()) {
-                    await setDoc(getConfigDocRef(), { maxSlots: DEFAULT_STATE.maxSlots });
-                    for (const seedApp of DEFAULT_STATE.applicants) {
-                        await setDoc(getApplicantDocRef(seedApp.refId), seedApp);
-                    }
-                    const defaultStaff = await buildDefaultHashedAccounts();
-                    for (const acc of defaultStaff) {
-                        await setDoc(getStaffDocRef(acc.id), acc);
+                // Seed default staff accounts to Firestore if empty
+                if (staffAccounts.length > 0) {
+                    for (const acc of staffAccounts) {
+                        const staffDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'staff', acc.id);
+                        const existing = await getDoc(staffDocRef);
+                        if (!existing.exists()) {
+                            await setDoc(staffDocRef, acc);
+                        }
                     }
                 }
 
-                // Subscribe to Real-Time Listeners
-                onSnapshot(getConfigDocRef(), (snap) => {
+                // Real-time Listener 1: Quota Settings
+                onSnapshot(settingsRef, (snap) => {
                     if (snap.exists() && typeof snap.data().maxSlots === 'number') {
                         appState.maxSlots = snap.data().maxSlots;
-                        refreshUI();
+                        saveLocalState();
+                        refreshAllUI();
                     }
                 }, (err) => {
-                    console.error('Config snapshot error:', err);
-                    setSyncBadge('error', 'Sync Rule Error', err.message);
+                    console.error('Firestore settings listener error:', err);
+                    updateSyncStatusUI('local', 'Rules Blocked (Click Info)', `Firestore error (${err.code}): Publish security rules for /artifacts/{appId}/public/data.`);
                 });
 
-                onSnapshot(getApplicantsColRef(), (snap) => {
-                    const list = [];
-                    snap.forEach(d => list.push(d.data()));
-                    list.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
-                    appState.applicants = list;
-                    refreshUI();
-                }, (err) => console.error('Applicants snapshot error:', err));
+                // Real-time Listener 2: Applicants Registry
+                onSnapshot(getApplicantsCollectionRef(), (snapshot) => {
+                    const items = [];
+                    snapshot.forEach((docSnap) => {
+                        items.push(docSnap.data());
+                    });
+                    items.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+                    appState.applicants = items;
+                    saveLocalState();
+                    refreshAllUI();
+                });
 
-                onSnapshot(getWaitlistColRef(), (snap) => {
-                    const list = [];
-                    snap.forEach(d => list.push(d.data()));
-                    list.sort((a, b) => (a.joinedAtMs || 0) - (b.joinedAtMs || 0));
-                    appState.waitlist = list;
-                    refreshUI();
-                }, (err) => console.error('Waitlist snapshot error:', err));
+                // Real-time Listener 3: Priority Waitlist
+                onSnapshot(getWaitlistCollectionRef(), (snapshot) => {
+                    const wl = [];
+                    snapshot.forEach((docSnap) => {
+                        wl.push(docSnap.data());
+                    });
+                    wl.sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+                    appState.waitlist = wl;
+                    saveLocalState();
+                    refreshAllUI();
+                });
 
-                onSnapshot(getStaffColRef(), (snap) => {
-                    const list = [];
-                    snap.forEach(d => list.push(d.data()));
-                    staffAccounts = list;
-                    if (isAdminAuthenticated()) {
-                        updateAuthUI();
+                // Real-time Listener 4: Staff Accounts
+                onSnapshot(getStaffCollectionRef(), (snapshot) => {
+                    if (!snapshot.empty) {
+                        const list = [];
+                        snapshot.forEach((docSnap) => list.push(docSnap.data()));
+                        staffAccounts = list;
+                        saveLocalAccounts();
+                        if (getAuthenticatedUser()) {
+                            renderStaffAccountsTable();
+                        }
                     }
-                }, (err) => console.error('Staff snapshot error:', err));
+                });
 
+                clearTimeout(timeoutTimer);
+                useCloudSync = true;
+                updateSyncStatusUI('cloud', 'Live Cloud Sync Active', `Connected to Firebase Firestore (${config.projectId}) • Real-Time Atomic Slot Lock`);
             } catch (err) {
-                console.error('Firebase sync initialization failed:', err);
+                clearTimeout(timeoutTimer);
                 useCloudSync = false;
-                const reason = err?.code || err?.message || 'Check Firebase Auth / Authorized Domains';
-                setSyncBadge('error', 'Local Fallback (Sync Blocked)', reason);
-                await ensureDefaultHashesInitialized();
-                refreshUI();
+                console.error('Firebase initialization failed:', err);
+                let hint = `Firebase Error (${err.code || 'unknown'}): ${err.message}`;
+                if (err.code === 'auth/unauthorized-domain') {
+                    hint = 'Blocked: Add "tabalito21.github.io" to Firebase Authentication → Settings → Authorized domains.';
+                } else if (err.code === 'auth/operation-not-allowed') {
+                    hint = 'Blocked: Enable "Anonymous" sign-in under Firebase Authentication → Sign-in method.';
+                }
+                updateSyncStatusUI('local', 'Sync Blocked (Click Info)', hint);
             }
         }
 
-        function getCurrentSessionUser() {
+        // =========================================================
+        // FIREBASE CONFIG MODAL HANDLERS
+        // =========================================================
+        window.openFirebaseConfigModal = function() {
+            const modal = document.getElementById('firebase-config-modal');
+            const diagEl = document.getElementById('fb-diag-status');
+            const inputEl = document.getElementById('fb-config-input');
+            const msgEl = document.getElementById('fb-config-msg');
+
+            if (diagEl) diagEl.textContent = lastSyncDiagnostic;
+            const currentCfg = getActiveFirebaseConfig();
+            if (inputEl && currentCfg) {
+                inputEl.value = JSON.stringify(currentCfg, null, 2);
+            }
+            if (msgEl) msgEl.classList.add('hidden');
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeFirebaseConfigModal = function() {
+            document.getElementById('firebase-config-modal').classList.add('hidden');
+        };
+
+        window.saveAndReconnectFirebase = function() {
+            const raw = document.getElementById('fb-config-input').value.trim();
+            const msgEl = document.getElementById('fb-config-msg');
+            try {
+                // Support pasting either JSON or JS object snippet
+                let cleaned = raw;
+                const braceStart = cleaned.indexOf('{');
+                const braceEnd = cleaned.lastIndexOf('}');
+                if (braceStart !== -1 && braceEnd !== -1) {
+                    cleaned = cleaned.slice(braceStart, braceEnd + 1);
+                }
+                // Convert unquoted JS keys to valid JSON keys if needed
+                cleaned = cleaned.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+                const parsed = JSON.parse(cleaned);
+                if (!parsed.apiKey || !parsed.projectId) {
+                    throw new Error('Missing required apiKey or projectId.');
+                }
+                localStorage.setItem(STORAGE_KEY_FB_CONFIG, JSON.stringify(parsed));
+                msgEl.textContent = 'Configuration saved! Reloading to establish live cloud sync...';
+                msgEl.className = 'mt-1.5 font-medium text-emerald-700';
+                msgEl.classList.remove('hidden');
+                setTimeout(() => window.location.reload(), 700);
+            } catch (e) {
+                msgEl.textContent = 'Invalid config format: ' + e.message;
+                msgEl.className = 'mt-1.5 font-medium text-rose-600';
+                msgEl.classList.remove('hidden');
+            }
+        };
+
+        window.clearSavedFirebaseConfig = function() {
+            localStorage.removeItem(STORAGE_KEY_FB_CONFIG);
+            window.location.reload();
+        };
+
+        // =========================================================
+        // SLOT & RBAC COMPUTATION HELPERS
+        // =========================================================
+        function getActiveClaimedCount() {
+            return appState.applicants.filter(a => a.status !== 'Rejected').length;
+        }
+
+        function getRemainingSlots() {
+            return Math.max(0, appState.maxSlots - getActiveClaimedCount());
+        }
+
+        function getAuthenticatedUser() {
             if (!activeStaffSessionId) return null;
             return staffAccounts.find(acc => acc.id === activeStaffSessionId) || null;
         }
 
-        function isAdminAuthenticated() {
-            return getCurrentSessionUser() !== null;
-        }
-
         function getCurrentPermissions() {
-            const user = getCurrentSessionUser();
-            if (!user) return { canCreateAccounts: false, canEditSlotLimit: false, canManageApplicants: false };
-            return ROLE_CONFIG[user.role] || ROLE_CONFIG.viewer;
+            const user = getAuthenticatedUser();
+            if (!user) {
+                return { canCreateAccounts: false, canEditSlotLimit: false, canManageApplicants: false };
+            }
+            return ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS.viewer;
         }
 
-        window.addEventListener('DOMContentLoaded', async () => {
-            lucide.createIcons();
-            updateAuthUI();
-            refreshUI();
-            await initFirebaseCloudSync();
-        });
-
-        function updateAuthUI() {
-            const currentUser = getCurrentSessionUser();
-            const authed = Boolean(currentUser);
-            const lockIcon = document.getElementById('tab-admin-lock-icon');
-
-            if (lockIcon) {
-                lockIcon.setAttribute('data-lucide', authed ? 'shield-check' : 'lock');
-                lockIcon.className = authed ? 'w-4 h-4 text-emerald-500' : 'w-4 h-4 text-amber-400';
-            }
-
-            if (!currentUser) return;
-
-            const roleMeta = ROLE_CONFIG[currentUser.role] || ROLE_CONFIG.viewer;
-
-            document.getElementById('session-display-name').textContent = currentUser.fullName;
-            document.getElementById('session-admin-user').textContent = currentUser.username;
-            document.getElementById('session-scope-summary').textContent = roleMeta.scopeText;
-
-            const roleBadge = document.getElementById('session-role-badge');
-            roleBadge.textContent = `ROLE: ${roleMeta.label}`;
-            roleBadge.className = `inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold border uppercase tracking-wide ${roleMeta.badgeClass}`;
-
-            const userMgmtPanel = document.getElementById('admin-user-management-panel');
-            if (roleMeta.canCreateAccounts) {
-                userMgmtPanel.classList.remove('hidden');
-                renderStaffAccountsTable();
-            } else {
-                userMgmtPanel.classList.add('hidden');
-            }
-
-            const slotInput = document.getElementById('admin-max-slots-input');
-            const updateSlotsBtn = document.getElementById('admin-update-slots-btn');
-            const slotScopeBadge = document.getElementById('slot-limit-scope-badge');
-            const slotHelperDesc = document.getElementById('slot-limit-helper-desc');
-
-            if (roleMeta.canEditSlotLimit) {
-                slotInput.disabled = false;
-                updateSlotsBtn.disabled = false;
-                slotScopeBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-semibold';
-                slotScopeBadge.innerHTML = `<i data-lucide="sliders" class="w-3 h-3"></i><span>Admin Editable</span>`;
-                slotHelperDesc.textContent = 'Adjust the maximum number of scholarship slots available for this cycle.';
-            } else {
-                slotInput.disabled = true;
-                updateSlotsBtn.disabled = true;
-                slotScopeBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold';
-                slotScopeBadge.innerHTML = `<i data-lucide="lock" class="w-3 h-3 text-amber-600"></i><span>Admin Only</span>`;
-                slotHelperDesc.textContent = 'Slot limit modification is restricted to Administrators.';
-            }
-
-            const fillSlotsBtn = document.getElementById('btn-simulate-fill');
-            const resetDemoBtn = document.getElementById('btn-reset-demo');
-            const tableSubtitle = document.getElementById('applicants-table-subtitle');
-
-            if (roleMeta.canManageApplicants) {
-                fillSlotsBtn.classList.remove('hidden');
-                tableSubtitle.textContent = 'Deleting or rejecting an applicant immediately releases their slot back into the live pool.';
-            } else {
-                fillSlotsBtn.classList.add('hidden');
-                tableSubtitle.textContent = 'Read-only audit mode: inspect applicant records or export data to CSV.';
-            }
-
-            if (roleMeta.canCreateAccounts) {
-                resetDemoBtn.classList.remove('hidden');
-            } else {
-                resetDemoBtn.classList.add('hidden');
-            }
-
-            lucide.createIcons();
-        }
-
-        function refreshUI() {
-            if (!useCloudSync) saveLocalAppState();
-            const totalSlots = appState.maxSlots;
-            const activeApplicants = appState.applicants.filter(a => a.status !== 'Rejected');
-            const takenSlots = activeApplicants.length;
-            const remainingSlots = Math.max(0, totalSlots - takenSlots);
-            const percentRemaining = totalSlots > 0 ? Math.round((remainingSlots / totalSlots) * 100) : 0;
-
-            document.getElementById('slots-remaining-display').textContent = remainingSlots;
-            document.getElementById('slots-total-display').textContent = totalSlots;
-            document.getElementById('slots-taken-text').textContent = `${takenSlots} ${takenSlots === 1 ? 'slot' : 'slots'} claimed`;
-            document.getElementById('slots-percentage-text').textContent = `${percentRemaining}% available`;
-
-            const progressBar = document.getElementById('slot-progress-bar');
-            progressBar.style.width = `${percentRemaining}%`;
-
-            const statusBadge = document.getElementById('slot-status-badge');
-            progressBar.classList.remove('bg-emerald-600', 'bg-amber-500', 'bg-rose-600');
-            statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border';
-
-            if (remainingSlots === 0) {
-                progressBar.classList.add('bg-rose-600');
-                statusBadge.classList.add('bg-rose-100', 'text-rose-800', 'border-rose-200');
-                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-600"></span> REGISTRATION CLOSED (FULL)`;
-            } else if (remainingSlots <= Math.max(2, Math.ceil(totalSlots * 0.25))) {
-                progressBar.classList.add('bg-amber-500');
-                statusBadge.classList.add('bg-amber-100', 'text-amber-800', 'border-amber-200');
-                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span> ALMOST FULL — HURRY`;
-            } else {
-                progressBar.classList.add('bg-emerald-600');
-                statusBadge.classList.add('bg-emerald-100', 'text-emerald-800', 'border-emerald-200');
-                statusBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> REGISTRATION OPEN`;
-            }
-
-            const receiptVisible = !document.getElementById('receipt-container').classList.contains('hidden');
-            const formContainer = document.getElementById('registration-form-container');
-            const fullContainer = document.getElementById('slots-full-container');
-
-            if (!receiptVisible) {
-                if (remainingSlots === 0) {
-                    formContainer.classList.add('hidden');
-                    fullContainer.classList.remove('hidden');
-                } else {
-                    formContainer.classList.remove('hidden');
-                    fullContainer.classList.add('hidden');
-                }
-            }
-
-            document.getElementById('admin-badge-count').textContent = takenSlots;
-            document.getElementById('admin-max-slots-input').value = totalSlots;
-            document.getElementById('admin-slots-summary').textContent = `${takenSlots} / ${totalSlots}`;
-            document.getElementById('stat-total-registered').textContent = appState.applicants.length;
-            document.getElementById('stat-verified-count').textContent = appState.applicants.filter(a => a.status === 'Verified Scholar').length;
-            document.getElementById('stat-waitlist-count').textContent = appState.waitlist.length;
-
-            renderAdminTable();
-            renderWaitlistTable();
-            updateAuthUI();
-            lucide.createIcons();
-        }
-
-        function switchView(viewName) {
-            const appView = document.getElementById('view-applicant');
+        // =========================================================
+        // NAVIGATION & VIEW SWITCHING
+        // =========================================================
+        window.switchView = function(view) {
+            const applicantView = document.getElementById('view-applicant');
             const adminView = document.getElementById('view-admin');
-            const tabApp = document.getElementById('tab-applicant');
+            const tabApplicant = document.getElementById('tab-applicant');
             const tabAdmin = document.getElementById('tab-admin');
 
-            if (viewName === 'applicant') {
-                appView.classList.remove('hidden');
-                adminView.classList.add('hidden');
-                tabApp.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-navy-900 shadow-sm';
-                tabAdmin.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white';
-                refreshUI();
-            } else {
-                if (!isAdminAuthenticated()) {
-                    openLoginModal();
+            if (view === 'admin') {
+                const user = getAuthenticatedUser();
+                if (!user) {
+                    if (staffAccounts.length === 0) {
+                        openInitialSetupModal();
+                    } else {
+                        openLoginModal();
+                    }
                     return;
                 }
-                appView.classList.add('hidden');
+
+                applicantView.classList.add('hidden');
                 adminView.classList.remove('hidden');
+
                 tabAdmin.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-navy-900 shadow-sm';
-                tabApp.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white';
-                refreshUI();
+                tabApplicant.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white';
+                applyRolePermissionsToAdminUI(user);
+                renderAdminDashboard();
+            } else {
+                adminView.classList.add('hidden');
+                applicantView.classList.remove('hidden');
+
+                tabApplicant.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all bg-white text-navy-900 shadow-sm';
+                tabAdmin.className = 'flex items-center space-x-2 px-3 sm:px-4 py-1.5 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white';
+                refreshAllUI();
+            }
+            lucide.createIcons();
+        };
+
+        function updateAdminNavLockState() {
+            const lockIcon = document.getElementById('tab-admin-lock-icon');
+            if (!lockIcon) return;
+            const user = getAuthenticatedUser();
+            if (user) {
+                lockIcon.setAttribute('data-lucide', 'shield-check');
+                lockIcon.classList.remove('text-amber-400');
+                lockIcon.classList.add('text-emerald-400');
+            } else {
+                lockIcon.setAttribute('data-lucide', 'lock');
+                lockIcon.classList.remove('text-emerald-400');
+                lockIcon.classList.add('text-amber-400');
             }
         }
 
+        // =========================================================
+        // AUTHENTICATION & STAFF ACCOUNT MANAGEMENT
+        // =========================================================
         function openLoginModal() {
-            if (staffAccounts.length === 0) {
-                document.getElementById('setup-error-box').classList.add('hidden');
-                document.getElementById('setup-fullname').value = '';
-                document.getElementById('setup-username').value = '';
-                document.getElementById('setup-password').value = '';
-                document.getElementById('initial-setup-modal').classList.remove('hidden');
-                lucide.createIcons();
-                return;
-            }
             document.getElementById('login-error-box').classList.add('hidden');
             document.getElementById('login-username').value = '';
             document.getElementById('login-password').value = '';
             document.getElementById('admin-login-modal').classList.remove('hidden');
             lucide.createIcons();
-            setTimeout(() => document.getElementById('login-username').focus(), 50);
+            setTimeout(() => document.getElementById('login-username').focus(), 60);
         }
 
-        function closeInitialSetupModal() {
+        window.closeLoginModal = function() {
+            document.getElementById('admin-login-modal').classList.add('hidden');
+        };
+
+        function openInitialSetupModal() {
+            document.getElementById('setup-error-box').classList.add('hidden');
+            document.getElementById('initial-setup-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        window.closeInitialSetupModal = function() {
             document.getElementById('initial-setup-modal').classList.add('hidden');
-        }
+        };
 
-        async function handleInitialAdminSetup(event) {
+        window.handleInitialAdminSetup = async function(event) {
             event.preventDefault();
             const fullName = document.getElementById('setup-fullname').value.trim();
             const username = document.getElementById('setup-username').value.trim().toLowerCase();
             const password = document.getElementById('setup-password').value;
+            const errBox = document.getElementById('setup-error-box');
 
-            const salt = generateSaltHex();
+            if (fullName.length < 2 || username.length < 3 || password.length < 6) {
+                errBox.textContent = 'Please provide a valid name, username (3+ chars), and password (6+ chars).';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            const salt = generateSaltHex(16);
             const passwordHash = await hashPasswordWithSalt(password, salt);
             const newAdmin = {
                 id: 'acc-admin-' + Date.now(),
@@ -1566,123 +1547,119 @@
                 role: 'admin',
                 isPrimary: true
             };
-            staffAccounts = [newAdmin];
-            if (useCloudSync && fbUser) {
-                await setDoc(getStaffDocRef(newAdmin.id), newAdmin);
-            } else {
-                saveLocalStaffAccounts();
+
+            staffAccounts.push(newAdmin);
+            saveLocalAccounts();
+
+            if (useCloudSync && db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'staff', newAdmin.id), newAdmin);
             }
+
             activeStaffSessionId = newAdmin.id;
             closeInitialSetupModal();
+            updateAdminNavLockState();
             switchView('admin');
-        }
+        };
 
-        function closeLoginModal() {
-            document.getElementById('admin-login-modal').classList.add('hidden');
-        }
-
-        function togglePasswordVisibility(inputId, iconId) {
+        window.togglePasswordVisibility = function(inputId, iconId) {
             const input = document.getElementById(inputId);
             const icon = document.getElementById(iconId);
             if (!input || !icon) return;
-            const isPassword = input.type === 'password';
-            input.type = isPassword ? 'text' : 'password';
-            icon.setAttribute('data-lucide', isPassword ? 'eye-off' : 'eye');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
             lucide.createIcons();
-        }
+        };
 
-        async function handleAdminLogin(event) {
+        window.handleAdminLogin = async function(event) {
             event.preventDefault();
             const username = document.getElementById('login-username').value.trim().toLowerCase();
             const password = document.getElementById('login-password').value;
             const errorBox = document.getElementById('login-error-box');
-            const errorText = document.getElementById('login-error-text');
 
-            const candidateUser = staffAccounts.find(
-                acc => acc.username.toLowerCase() === username
-            );
-
-            let isValid = false;
-            if (candidateUser && candidateUser.salt && candidateUser.passwordHash) {
-                isValid = await verifyPasswordHash(password, candidateUser.salt, candidateUser.passwordHash);
-            }
-
-            if (!isValid) {
-                errorText.textContent = 'Invalid staff username or password. Please verify your credentials.';
+            const candidate = staffAccounts.find(acc => acc.username.toLowerCase() === username);
+            if (!candidate) {
                 errorBox.classList.remove('hidden');
+                lucide.createIcons();
                 return;
             }
 
-            activeStaffSessionId = candidateUser.id;
-            closeLoginModal();
-            switchView('admin');
-        }
+            const computedHash = await hashPasswordWithSalt(password, candidate.salt);
+            if (computedHash === candidate.passwordHash) {
+                activeStaffSessionId = candidate.id;
+                errorBox.classList.add('hidden');
+                closeLoginModal();
+                updateAdminNavLockState();
+                switchView('admin');
+            } else {
+                errorBox.classList.remove('hidden');
+                lucide.createIcons();
+            }
+        };
 
-        function handleAdminLogout() {
+        window.handleAdminLogout = function() {
             activeStaffSessionId = null;
+            updateAdminNavLockState();
             switchView('applicant');
+        };
+
+        function applyRolePermissionsToAdminUI(user) {
+            const perms = ROLE_PERMISSIONS[user.role] || ROLE_PERMISSIONS.viewer;
+
+            document.getElementById('session-display-name').textContent = user.fullName;
+            document.getElementById('session-admin-user').textContent = user.username;
+            document.getElementById('session-scope-summary').textContent = perms.scopeSummary;
+
+            const roleBadge = document.getElementById('session-role-badge');
+            roleBadge.textContent = `ROLE: ${perms.label}`;
+
+            // Admin-exclusive User Account Creation Panel
+            const userMgmtPanel = document.getElementById('admin-user-management-panel');
+            if (perms.canCreateAccounts) {
+                userMgmtPanel.classList.remove('hidden');
+                renderStaffAccountsTable();
+            } else {
+                userMgmtPanel.classList.add('hidden');
+            }
+
+            // Slot Capacity Limit controls (Admin only)
+            const slotInput = document.getElementById('admin-max-slots-input');
+            const slotBtn = document.getElementById('admin-update-slots-btn');
+            const slotBadge = document.getElementById('slot-limit-scope-badge');
+            const slotDesc = document.getElementById('slot-limit-helper-desc');
+
+            slotInput.disabled = !perms.canEditSlotLimit;
+            slotBtn.disabled = !perms.canEditSlotLimit;
+
+            if (perms.canEditSlotLimit) {
+                slotBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-semibold';
+                slotBadge.innerHTML = '<i data-lucide="sliders" class="w-3 h-3"></i><span>Editable</span>';
+                slotDesc.textContent = 'Adjust the maximum number of scholarship slots available for this cycle.';
+            } else {
+                slotBadge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 text-[11px] font-semibold';
+                slotBadge.innerHTML = '<i data-lucide="lock" class="w-3 h-3"></i><span>Admin Only</span>';
+                slotDesc.textContent = 'Slot capacity limits can only be modified by an Admin account.';
+            }
+
+            // Data testing tools
+            const btnFill = document.getElementById('btn-simulate-fill');
+            const btnReset = document.getElementById('btn-reset-demo');
+            if (btnFill) btnFill.classList.toggle('hidden', !perms.canManageApplicants);
+            if (btnReset) btnReset.classList.toggle('hidden', !perms.canCreateAccounts);
+
+            const subtitle = document.getElementById('applicants-table-subtitle');
+            subtitle.textContent = perms.canManageApplicants
+                ? 'Deleting or rejecting an applicant immediately releases their slot back into the live pool.'
+                : 'Read-only audit mode: you can inspect applicant profiles and export CSV reports.';
         }
 
-        function openChangePasswordModal() {
-            const feedback = document.getElementById('cp-feedback');
-            feedback.classList.add('hidden');
-            document.getElementById('cp-current').value = '';
-            document.getElementById('cp-new').value = '';
-            document.getElementById('cp-confirm').value = '';
-            document.getElementById('change-password-modal').classList.remove('hidden');
-        }
-
-        function closeChangePasswordModal() {
-            document.getElementById('change-password-modal').classList.add('hidden');
-        }
-
-        async function handleChangePassword(event) {
+        window.handleCreateUserAccount = async function(event) {
             event.preventDefault();
-            const currentUser = getCurrentSessionUser();
-            if (!currentUser) return;
-
-            const currentPw = document.getElementById('cp-current').value;
-            const newPw = document.getElementById('cp-new').value;
-            const confirmPw = document.getElementById('cp-confirm').value;
-            const feedback = document.getElementById('cp-feedback');
-
-            const currentValid = await verifyPasswordHash(currentPw, currentUser.salt, currentUser.passwordHash);
-            if (!currentValid) {
-                feedback.textContent = 'Current password is incorrect.';
-                feedback.className = 'rounded-xl p-3 text-xs border bg-rose-50 border-rose-200 text-rose-800';
-                feedback.classList.remove('hidden');
-                return;
-            }
-
-            if (newPw !== confirmPw) {
-                feedback.textContent = 'New password and confirmation do not match.';
-                feedback.className = 'rounded-xl p-3 text-xs border bg-rose-50 border-rose-200 text-rose-800';
-                feedback.classList.remove('hidden');
-                return;
-            }
-
-            const targetAcc = staffAccounts.find(acc => acc.id === currentUser.id);
-            if (targetAcc) {
-                const newSalt = generateSaltHex();
-                targetAcc.salt = newSalt;
-                targetAcc.passwordHash = await hashPasswordWithSalt(newPw, newSalt);
-                if (useCloudSync && fbUser) {
-                    await setDoc(getStaffDocRef(targetAcc.id), targetAcc);
-                } else {
-                    saveLocalStaffAccounts();
-                }
-            }
-
-            feedback.textContent = 'Password updated & re-hashed with SHA-256!';
-            feedback.className = 'rounded-xl p-3 text-xs border bg-emerald-50 border-emerald-200 text-emerald-800';
-            feedback.classList.remove('hidden');
-            setTimeout(() => closeChangePasswordModal(), 900);
-        }
-
-        async function handleCreateUserAccount(event) {
-            event.preventDefault();
-            const perms = getCurrentPermissions();
-            if (!perms.canCreateAccounts) return;
+            if (!getCurrentPermissions().canCreateAccounts) return;
 
             const fullName = document.getElementById('new-user-fullname').value.trim();
             const username = document.getElementById('new-user-username').value.trim().toLowerCase();
@@ -1690,16 +1667,24 @@
             const role = document.getElementById('new-user-role').value;
             const feedback = document.getElementById('create-user-feedback');
 
-            if (staffAccounts.some(acc => acc.username.toLowerCase() === username)) {
-                feedback.textContent = `Username "${username}" already exists. Choose a different username.`;
+            if (fullName.length < 2 || username.length < 3 || password.length < 5) {
+                feedback.textContent = 'Please enter a valid name, username (min 3 chars), and password (min 5 chars).';
                 feedback.className = 'rounded-xl p-2.5 text-xs border bg-rose-50 border-rose-200 text-rose-800';
                 feedback.classList.remove('hidden');
                 return;
             }
 
-            const salt = generateSaltHex();
+            if (staffAccounts.some(acc => acc.username.toLowerCase() === username)) {
+                feedback.textContent = `Username "${username}" is already taken.`;
+                feedback.className = 'rounded-xl p-2.5 text-xs border bg-rose-50 border-rose-200 text-rose-800';
+                feedback.classList.remove('hidden');
+                return;
+            }
+
+            const salt = generateSaltHex(16);
             const passwordHash = await hashPasswordWithSalt(password, salt);
-            const newAcc = {
+
+            const newAccount = {
                 id: 'acc-' + Date.now(),
                 fullName,
                 username,
@@ -1709,81 +1694,195 @@
                 isPrimary: false
             };
 
-            if (useCloudSync && fbUser) {
-                await setDoc(getStaffDocRef(newAcc.id), newAcc);
-            } else {
-                staffAccounts.push(newAcc);
-                saveLocalStaffAccounts();
+            staffAccounts.push(newAccount);
+            saveLocalAccounts();
+
+            if (useCloudSync && db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'staff', newAccount.id), newAccount);
             }
 
             document.getElementById('new-user-fullname').value = '';
             document.getElementById('new-user-username').value = '';
             document.getElementById('new-user-password').value = '';
 
-            feedback.textContent = `Account "${username}" (${role.toUpperCase()}) created with salted SHA-256 hash.`;
+            feedback.textContent = `Account "${username}" (${role.toUpperCase()}) created and encrypted with salted SHA-256.`;
             feedback.className = 'rounded-xl p-2.5 text-xs border bg-emerald-50 border-emerald-200 text-emerald-800';
             feedback.classList.remove('hidden');
 
             renderStaffAccountsTable();
-        }
+            lucide.createIcons();
+        };
 
         function renderStaffAccountsTable() {
             const tbody = document.getElementById('staff-accounts-table-body');
             const badge = document.getElementById('staff-count-badge');
-            const currentUser = getCurrentSessionUser();
             if (!tbody) return;
 
-            badge.textContent = `${staffAccounts.length} ${staffAccounts.length === 1 ? 'Account' : 'Accounts'}`;
+            badge.textContent = `${staffAccounts.length} Account${staffAccounts.length === 1 ? '' : 's'}`;
+            const currentUser = getAuthenticatedUser();
 
             tbody.innerHTML = staffAccounts.map(acc => {
-                const roleInfo = ROLE_CONFIG[acc.role] || ROLE_CONFIG.viewer;
-                const isSelf = currentUser && currentUser.id === acc.id;
-                const canDelete = !acc.isPrimary && !isSelf;
+                const roleColors = {
+                    admin: 'bg-amber-100 text-amber-800 border-amber-200',
+                    registrar: 'bg-sky-100 text-sky-800 border-sky-200',
+                    viewer: 'bg-slate-100 text-slate-700 border-slate-200'
+                };
+                const roleBadgeClass = roleColors[acc.role] || roleColors.viewer;
+                const canDelete = !acc.isPrimary && (!currentUser || acc.id !== currentUser.id);
 
                 return `
                     <tr class="hover:bg-slate-50/80 transition">
-                        <td class="py-2.5 px-4 font-medium text-slate-900">
-                            ${escapeHTML(acc.fullName)}
-                            ${isSelf ? '<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">YOU</span>' : ''}
+                        <td class="py-2.5 px-4 font-semibold text-slate-900">
+                            ${escapeHtml(acc.fullName)}
+                            ${acc.isPrimary ? '<span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">PRIMARY</span>' : ''}
                         </td>
-                        <td class="py-2.5 px-4 font-mono text-xs text-slate-600">${escapeHTML(acc.username)}</td>
+                        <td class="py-2.5 px-4 font-mono text-xs text-slate-700">${escapeHtml(acc.username)}</td>
                         <td class="py-2.5 px-4">
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${roleInfo.tableBadgeClass}">
-                                ${roleInfo.label}
+                            <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-bold border uppercase ${roleBadgeClass}">
+                                ${escapeHtml(acc.role)}
                             </span>
                         </td>
                         <td class="py-2.5 px-4 text-right">
-                            ${canDelete ? `
-                                <button onclick="deleteStaffAccount('${acc.id}')" class="text-rose-600 hover:text-rose-800 text-xs font-semibold px-2 py-1 rounded-lg hover:bg-rose-50 transition">
-                                    Remove
-                                </button>
-                            ` : `
-                                <span class="text-[11px] text-slate-400 italic">${acc.isPrimary ? 'Default' : 'Active'}</span>
-                            `}
+                            ${canDelete
+                                ? `<button onclick="deleteStaffAccount('${escapeHtml(acc.id)}')" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition" title="Remove Account">
+                                     <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                   </button>`
+                                : `<span class="text-[11px] text-slate-400 italic">Protected</span>`
+                            }
                         </td>
                     </tr>
                 `;
             }).join('');
+            lucide.createIcons();
         }
 
-        async function deleteStaffAccount(accountId) {
-            const perms = getCurrentPermissions();
-            if (!perms.canCreateAccounts) return;
-            if (useCloudSync && fbUser) {
-                await deleteDoc(getStaffDocRef(accountId));
-            } else {
-                staffAccounts = staffAccounts.filter(acc => acc.id !== accountId);
-                saveLocalStaffAccounts();
-                renderStaffAccountsTable();
+        window.deleteStaffAccount = async function(accountId) {
+            if (!getCurrentPermissions().canCreateAccounts) return;
+            staffAccounts = staffAccounts.filter(acc => acc.id !== accountId);
+            saveLocalAccounts();
+            if (useCloudSync && db) {
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'staff', accountId));
             }
+            renderStaffAccountsTable();
+        };
+
+        window.openChangePasswordModal = function() {
+            const feedback = document.getElementById('cp-feedback');
+            feedback.classList.add('hidden');
+            document.getElementById('cp-current').value = '';
+            document.getElementById('cp-new').value = '';
+            document.getElementById('cp-confirm').value = '';
+            document.getElementById('change-password-modal').classList.remove('hidden');
+            lucide.createIcons();
+        };
+
+        window.closeChangePasswordModal = function() {
+            document.getElementById('change-password-modal').classList.add('hidden');
+        };
+
+        window.handleChangePassword = async function(event) {
+            event.preventDefault();
+            const user = getAuthenticatedUser();
+            if (!user) return;
+
+            const currentPw = document.getElementById('cp-current').value;
+            const newPw = document.getElementById('cp-new').value;
+            const confirmPw = document.getElementById('cp-confirm').value;
+            const feedback = document.getElementById('cp-feedback');
+
+            const currentHash = await hashPasswordWithSalt(currentPw, user.salt);
+            if (currentHash !== user.passwordHash) {
+                feedback.textContent = 'Current password is incorrect.';
+                feedback.className = 'rounded-xl p-3 text-xs border bg-rose-50 border-rose-200 text-rose-800';
+                feedback.classList.remove('hidden');
+                return;
+            }
+
+            if (newPw.length < 6 || newPw !== confirmPw) {
+                feedback.textContent = 'New password must be at least 6 characters and match confirmation.';
+                feedback.className = 'rounded-xl p-3 text-xs border bg-rose-50 border-rose-200 text-rose-800';
+                feedback.classList.remove('hidden');
+                return;
+            }
+
+            const newSalt = generateSaltHex(16);
+            user.salt = newSalt;
+            user.passwordHash = await hashPasswordWithSalt(newPw, newSalt);
+            saveLocalAccounts();
+
+            if (useCloudSync && db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'staff', user.id), user);
+            }
+
+            feedback.textContent = 'Password updated and re-hashed with SHA-256!';
+            feedback.className = 'rounded-xl p-3 text-xs border bg-emerald-50 border-emerald-200 text-emerald-800';
+            feedback.classList.remove('hidden');
+
+            setTimeout(() => closeChangePasswordModal(), 900);
+        };
+
+        // =========================================================
+        // UI REFRESH & REAL-TIME SLOT MONITOR
+        // =========================================================
+        function refreshAllUI() {
+            const total = appState.maxSlots;
+            const taken = getActiveClaimedCount();
+            const remaining = getRemainingSlots();
+            const pctAvailable = total > 0 ? Math.round((remaining / total) * 100) : 0;
+
+            document.getElementById('slots-remaining-display').textContent = remaining;
+            document.getElementById('slots-total-display').textContent = total;
+            document.getElementById('slots-taken-text').textContent = `${taken} slot${taken === 1 ? '' : 's'} claimed`;
+            document.getElementById('slots-percentage-text').textContent = `${pctAvailable}% available`;
+            document.getElementById('admin-badge-count').textContent = taken;
+
+            const progressBar = document.getElementById('slot-progress-bar');
+            const statusBadge = document.getElementById('slot-status-badge');
+            progressBar.style.width = `${pctAvailable}%`;
+
+            if (remaining === 0) {
+                progressBar.className = 'bg-rose-600 h-2.5 rounded-full transition-all duration-500';
+                statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 border border-rose-200';
+                statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-rose-600"></span> REGISTRATION CLOSED';
+            } else if (remaining <= Math.max(2, Math.ceil(total * 0.25))) {
+                progressBar.className = 'bg-amber-500 h-2.5 rounded-full transition-all duration-500';
+                statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-200 animate-pulse-subtle';
+                statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-ping"></span> ALMOST FULL — HURRY';
+            } else {
+                progressBar.className = 'bg-emerald-600 h-2.5 rounded-full transition-all duration-500';
+                statusBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200';
+                statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> REGISTRATION OPEN';
+            }
+
+            const receiptVisible = !document.getElementById('receipt-container').classList.contains('hidden');
+            const formContainer = document.getElementById('registration-form-container');
+            const fullContainer = document.getElementById('slots-full-container');
+
+            if (!receiptVisible) {
+                if (remaining === 0) {
+                    formContainer.classList.add('hidden');
+                    fullContainer.classList.remove('hidden');
+                } else {
+                    fullContainer.classList.add('hidden');
+                    formContainer.classList.remove('hidden');
+                }
+            }
+
+            if (!document.getElementById('view-admin').classList.contains('hidden')) {
+                renderAdminDashboard();
+            }
+            lucide.createIcons();
         }
 
-        function updateCharCount(textarea) {
-            const count = textarea.value.length;
+        // =========================================================
+        // FORM VALIDATION & REAL-TIME SLOT VERIFICATION SUBMISSION
+        // =========================================================
+        window.updateCharCount = function(textarea) {
+            const len = textarea.value.length;
             const counter = document.getElementById('char-counter');
-            counter.textContent = `${count} / 500 chars (min 30)`;
-            counter.className = count >= 30 ? 'text-xs text-emerald-600 font-medium' : 'text-xs text-slate-400';
-        }
+            counter.textContent = `${len} / 500 chars (min 30)`;
+            counter.className = len >= 30 ? 'text-xs text-emerald-600 font-medium' : 'text-xs text-slate-400';
+        };
 
         function showAlert(type, title, message) {
             const banner = document.getElementById('form-alert-banner');
@@ -1791,55 +1890,51 @@
             const titleEl = document.getElementById('form-alert-title');
             const msgEl = document.getElementById('form-alert-message');
 
-            banner.className = 'rounded-2xl p-4 border flex items-start gap-3 transition-all';
+            banner.classList.remove('hidden', 'bg-rose-50', 'border-rose-200', 'text-rose-900', 'bg-amber-50', 'border-amber-200', 'text-amber-900');
+
             if (type === 'error') {
                 banner.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-900');
-                icon.setAttribute('data-lucide', 'alert-circle');
-            } else if (type === 'warning') {
+                icon.setAttribute('data-lucide', 'x-circle');
+            } else {
                 banner.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-900');
                 icon.setAttribute('data-lucide', 'alert-triangle');
-            } else {
-                banner.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-900');
-                icon.setAttribute('data-lucide', 'check-circle-2');
             }
 
             titleEl.textContent = title;
             msgEl.textContent = message;
-            banner.classList.remove('hidden');
+            banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
             lucide.createIcons();
-            banner.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
-        function hideAlert() {
+        window.hideAlert = function() {
             document.getElementById('form-alert-banner').classList.add('hidden');
-        }
+        };
 
         function validateRegistrationForm() {
             let isValid = true;
-            const fields = [
+            const rules = [
                 { id: 'fullName', check: v => v.trim().length >= 2 },
                 { id: 'dob', check: v => v.trim().length > 0 },
                 { id: 'email', check: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) },
                 { id: 'phone', check: v => v.trim().length >= 7 },
                 { id: 'school', check: v => v.trim().length >= 2 },
                 { id: 'course', check: v => v.trim().length >= 2 },
-                { id: 'yearLevel', check: v => v.trim().length > 0 },
+                { id: 'yearLevel', check: v => v !== '' },
                 { id: 'gpa', check: v => v.trim().length >= 1 },
-                { id: 'incomeBracket', check: v => v.trim().length > 0 },
+                { id: 'incomeBracket', check: v => v !== '' },
                 { id: 'statement', check: v => v.trim().length >= 30 }
             ];
 
-            fields.forEach(f => {
-                const el = document.getElementById(f.id);
-                const errEl = document.getElementById(`err-${f.id}`);
-                const ok = f.check(el.value);
-                if (!ok) {
+            rules.forEach(rule => {
+                const input = document.getElementById(rule.id);
+                const errEl = document.getElementById(`err-${rule.id}`);
+                if (!rule.check(input.value)) {
                     isValid = false;
-                    el.classList.add('border-rose-500', 'ring-1', 'ring-rose-500');
-                    if (errEl) errEl.classList.remove('hidden');
+                    input.classList.add('border-rose-500', 'bg-rose-50/30');
+                    errEl.classList.remove('hidden');
                 } else {
-                    el.classList.remove('border-rose-500', 'ring-1', 'ring-rose-500');
-                    if (errEl) errEl.classList.add('hidden');
+                    input.classList.remove('border-rose-500', 'bg-rose-50/30');
+                    errEl.classList.add('hidden');
                 }
             });
 
@@ -1855,47 +1950,48 @@
             return isValid;
         }
 
-        /**
-         * Atomic Slot Verification & Registration (Firestore Transaction + Local Fallback)
-         */
-        async function handleRegistrationSubmit(event) {
+        window.handleRegistrationSubmit = async function(event) {
             event.preventDefault();
             hideAlert();
 
             if (!validateRegistrationForm()) {
-                showAlert('error', 'Incomplete or Invalid Fields', 'Please review the highlighted fields below before submitting your scholarship application.');
+                showAlert('warning', 'Incomplete Application Fields', 'Please review and complete all highlighted required fields before submitting.');
                 return;
             }
 
             const verifyingModal = document.getElementById('verifying-modal');
+            const submitBtn = document.getElementById('submit-btn');
             verifyingModal.classList.remove('hidden');
+            submitBtn.disabled = true;
 
-            const emailVal = document.getElementById('email').value.trim().toLowerCase();
-            const duplicate = appState.applicants.some(
-                a => a.email.toLowerCase() === emailVal && a.status !== 'Rejected'
+            const emailVal = document.getElementById('email').value.trim();
+            const isDuplicate = appState.applicants.some(
+                a => a.email.toLowerCase() === emailVal.toLowerCase() && a.status !== 'Rejected'
             );
 
-            if (duplicate) {
+            if (isDuplicate) {
                 verifyingModal.classList.add('hidden');
-                showAlert('warning', 'Duplicate Application Detected', `An active scholarship slot is already registered under ${emailVal}.`);
+                submitBtn.disabled = false;
+                showAlert(
+                    'warning',
+                    'Duplicate Application Detected',
+                    `An active scholarship slot is already registered under ${emailVal}. Only one active slot per applicant is permitted.`
+                );
                 return;
             }
 
-            const refId = 'SCH-2026-' + Math.floor(1000 + Math.random() * 9000);
+            const refId = `SCH-2026-${Math.floor(1000 + Math.random() * 9000)}`;
             const nowStr = new Date().toLocaleString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
+                month: 'short', day: 'numeric', year: 'numeric',
+                hour: '2-digit', minute: '2-digit'
             });
 
-            const baseRecord = {
+            const newApplication = {
                 refId,
-                slotNumber: 1,
+                slotNumber: getActiveClaimedCount() + 1,
                 fullName: document.getElementById('fullName').value.trim(),
-                dob: document.getElementById('dob').value,
-                email: document.getElementById('email').value.trim(),
+                dob: document.getElementById('dob').value.trim(),
+                email: emailVal,
                 phone: document.getElementById('phone').value.trim(),
                 school: document.getElementById('school').value.trim(),
                 course: document.getElementById('course').value.trim(),
@@ -1909,52 +2005,63 @@
             };
 
             try {
-                if (useCloudSync && fbUser) {
+                if (useCloudSync && db) {
+                    // Atomic Firestore Transaction prevents race-condition overbooking
                     await runTransaction(db, async (transaction) => {
-                        const cfgSnap = await transaction.get(getConfigDocRef());
-                        const maxSlots = cfgSnap.exists() ? cfgSnap.data().maxSlots : appState.maxSlots;
+                        const settingsRef = getSettingsDocRef();
+                        const settingsSnap = await transaction.get(settingsRef);
+                        const liveMaxSlots = settingsSnap.exists() ? settingsSnap.data().maxSlots : appState.maxSlots;
+
                         const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
-                        if (activeCount >= maxSlots) {
-                            throw new Error('QUOTA_REACHED');
+                        if (activeCount >= liveMaxSlots) {
+                            throw new Error('QUOTA_FULL');
                         }
-                        baseRecord.slotNumber = activeCount + 1;
-                        transaction.set(getApplicantDocRef(refId), baseRecord);
+
+                        newApplication.slotNumber = activeCount + 1;
+                        const appDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'applicants', newApplication.refId);
+                        transaction.set(appDocRef, newApplication);
                     });
                 } else {
-                    await new Promise(r => setTimeout(r, 450));
-                    appState = loadLocalAppState();
-                    const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
-                    if (activeCount >= appState.maxSlots) {
-                        throw new Error('QUOTA_REACHED');
+                    // Local mode slot check
+                    appState = loadLocalState();
+                    if (getRemainingSlots() <= 0) {
+                        throw new Error('QUOTA_FULL');
                     }
-                    baseRecord.slotNumber = activeCount + 1;
-                    appState.applicants.unshift(baseRecord);
-                    saveLocalAppState();
+                    newApplication.slotNumber = getActiveClaimedCount() + 1;
+                    appState.applicants.unshift(newApplication);
+                    saveLocalState();
                 }
 
                 verifyingModal.classList.add('hidden');
-                lastGeneratedReceipt = baseRecord;
-                displayReceipt(baseRecord);
-                refreshUI();
+                submitBtn.disabled = false;
+                displayOfficialReceipt(newApplication);
+                refreshAllUI();
             } catch (err) {
                 verifyingModal.classList.add('hidden');
-                if (err && err.message === 'QUOTA_REACHED') {
-                    refreshUI();
-                    showAlert('error', 'Slot Verification Failed — Quota Reached', 'Sorry! The last available scholarship slot was claimed just moments ago. You may join the Priority Waitlist below.');
+                submitBtn.disabled = false;
+                refreshAllUI();
+                if (err.message === 'QUOTA_FULL') {
+                    showAlert(
+                        'error',
+                        'Slot Verification Failed — Quota Reached',
+                        'We are sorry! The last remaining scholarship slot was claimed just moments before your submission. You may join the Priority Waitlist below.'
+                    );
                 } else {
-                    showAlert('error', 'Submission Error', 'Could not complete slot verification. Please check your connection and try again.');
+                    showAlert('error', 'Submission Error', err.message || 'Could not complete registration.');
                 }
             }
-        }
+        };
 
-        function displayReceipt(record) {
+        function displayOfficialReceipt(record) {
+            currentReceiptRefId = record.refId;
+
             document.getElementById('rec-ref-id').textContent = record.refId;
             document.getElementById('rec-timestamp').textContent = record.submittedAt;
             document.getElementById('rec-name').textContent = record.fullName;
             document.getElementById('rec-dob').textContent = record.dob || 'N/A';
             document.getElementById('rec-email').textContent = record.email;
             document.getElementById('rec-phone').textContent = record.phone;
-            document.getElementById('rec-slot-num').textContent = `Slot #${record.slotNumber || 1} of ${appState.maxSlots} (Verified)`;
+            document.getElementById('rec-slot-num').textContent = `Slot #${record.slotNumber} of ${appState.maxSlots} (Verified)`;
             document.getElementById('rec-school').textContent = record.school;
             document.getElementById('rec-course-year').textContent = `${record.course} — ${record.yearLevel}`;
             document.getElementById('rec-gpa').textContent = record.gpa;
@@ -1964,22 +2071,21 @@
             document.getElementById('registration-form-container').classList.add('hidden');
             document.getElementById('slots-full-container').classList.add('hidden');
             document.getElementById('receipt-container').classList.remove('hidden');
-            lucide.createIcons();
             document.getElementById('receipt-container').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            lucide.createIcons();
         }
 
-        function registerAnotherApplicant() {
+        window.registerAnotherApplicant = function() {
             document.getElementById('scholarship-form').reset();
-            document.getElementById('char-counter').textContent = '0 / 500 chars (min 30)';
+            updateCharCount(document.getElementById('statement'));
             document.getElementById('receipt-container').classList.add('hidden');
             hideAlert();
-            refreshUI();
-        }
+            refreshAllUI();
+        };
 
-        function copyReferenceId() {
-            const refText = document.getElementById('rec-ref-id').textContent;
+        window.copyReferenceId = function() {
             const tempInput = document.createElement('input');
-            tempInput.value = refText;
+            tempInput.value = currentReceiptRefId;
             document.body.appendChild(tempInput);
             tempInput.select();
             document.execCommand('copy');
@@ -1990,9 +2096,12 @@
             setTimeout(() => {
                 btnText.textContent = 'Copy Reference ID';
             }, 2000);
-        }
+        };
 
-        async function handleWaitlistSubmit(event) {
+        // =========================================================
+        // WAITLIST HANDLER (WHEN SLOTS === 0)
+        // =========================================================
+        window.handleWaitlistSubmit = async function(event) {
             event.preventDefault();
             const name = document.getElementById('wl-name').value.trim();
             const email = document.getElementById('wl-email').value.trim();
@@ -2000,9 +2109,8 @@
 
             if (!name || !email || !school) return;
 
-            const alreadyWaitlisted = appState.waitlist.some(w => w.email.toLowerCase() === email.toLowerCase());
-            if (alreadyWaitlisted) {
-                showAlert('warning', 'Already on Waitlist', 'This email address is already queued on the priority waitlist.');
+            if (appState.waitlist.some(w => w.email.toLowerCase() === email.toLowerCase())) {
+                showAlert('warning', 'Already on Waitlist', `${email} is already registered in our priority waitlist queue.`);
                 return;
             }
 
@@ -2012,71 +2120,83 @@
                 email,
                 school,
                 joinedAt: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
-                joinedAtMs: Date.now()
+                createdAtMs: Date.now()
             };
 
-            if (useCloudSync && fbUser) {
-                await setDoc(getWaitlistDocRef(entry.id), entry);
+            if (useCloudSync && db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'waitlist', entry.id), entry);
             } else {
                 appState.waitlist.push(entry);
-                saveLocalAppState();
-                refreshUI();
+                saveLocalState();
             }
 
             document.getElementById('waitlist-form-box').classList.add('hidden');
             document.getElementById('waitlist-success-box').classList.remove('hidden');
             document.getElementById('waitlist-confirm-text').textContent =
-                `You are currently #${appState.waitlist.length + (useCloudSync ? 1 : 0)} in the priority queue under ${email}.`;
+                `You are #${appState.waitlist.length} in the priority queue (${email}).`;
+            refreshAllUI();
+        };
+
+        // =========================================================
+        // ORGANIZER DASHBOARD LOGIC (RBAC ENFORCED)
+        // =========================================================
+        function renderAdminDashboard() {
+            const total = appState.maxSlots;
+            const taken = getActiveClaimedCount();
+            const verified = appState.applicants.filter(a => a.status === 'Verified Scholar').length;
+
+            document.getElementById('admin-max-slots-input').value = total;
+            document.getElementById('admin-slots-summary').textContent = `${taken} / ${total}`;
+            document.getElementById('stat-total-registered').textContent = appState.applicants.length;
+            document.getElementById('stat-verified-count').textContent = verified;
+            document.getElementById('stat-waitlist-count').textContent = appState.waitlist.length;
+
+            renderAdminTable();
+            renderWaitlistTable();
         }
 
-        async function updateMaxSlots() {
-            const perms = getCurrentPermissions();
-            if (!perms.canEditSlotLimit) return;
+        window.updateMaxSlots = async function() {
+            if (!getCurrentPermissions().canEditSlotLimit) return;
 
             const input = document.getElementById('admin-max-slots-input');
-            const newLimit = parseInt(input.value, 10);
-            const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
+            const newMax = parseInt(input.value, 10);
+            const taken = getActiveClaimedCount();
 
-            if (isNaN(newLimit) || newLimit < 1) {
+            if (isNaN(newMax) || newMax < 1) {
+                input.value = appState.maxSlots;
+                return;
+            }
+            if (newMax < taken) {
+                showAlert('warning', 'Cannot Reduce Below Active Claimed Slots', `There are currently ${taken} active slot holders. Delete or reject applicants first before reducing capacity below ${taken}.`);
                 input.value = appState.maxSlots;
                 return;
             }
 
-            if (newLimit < activeCount) {
-                showConfirmModal(
-                    'Slot Limit Below Active Registrants',
-                    `You currently have ${activeCount} active slot holders. Please reject or remove applicants first, or set the limit to at least ${activeCount}.`,
-                    () => closeConfirmModal()
-                );
-                input.value = appState.maxSlots;
-                return;
+            appState.maxSlots = newMax;
+            saveLocalState();
+
+            if (useCloudSync && db) {
+                await setDoc(getSettingsDocRef(), { maxSlots: newMax }, { merge: true });
             }
 
-            if (useCloudSync && fbUser) {
-                await setDoc(getConfigDocRef(), { maxSlots: newLimit }, { merge: true });
-            } else {
-                appState.maxSlots = newLimit;
-                refreshUI();
-            }
-        }
+            refreshAllUI();
+        };
 
-        function renderAdminTable() {
+        window.renderAdminTable = function() {
+            const query = document.getElementById('admin-search').value.toLowerCase().trim();
+            const statusFilter = document.getElementById('admin-status-filter').value;
             const tbody = document.getElementById('applicants-table-body');
             const emptyState = document.getElementById('admin-empty-state');
-            if (!tbody) return;
-
-            const search = (document.getElementById('admin-search')?.value || '').toLowerCase();
-            const statusFilter = document.getElementById('admin-status-filter')?.value || 'ALL';
-            const perms = getCurrentPermissions();
+            const canManage = getCurrentPermissions().canManageApplicants;
 
             const filtered = appState.applicants.filter(app => {
-                const matchesSearch =
-                    app.fullName.toLowerCase().includes(search) ||
-                    app.refId.toLowerCase().includes(search) ||
-                    app.school.toLowerCase().includes(search) ||
-                    app.email.toLowerCase().includes(search);
                 const matchesStatus = statusFilter === 'ALL' || app.status === statusFilter;
-                return matchesSearch && matchesStatus;
+                const matchesQuery =
+                    app.fullName.toLowerCase().includes(query) ||
+                    app.refId.toLowerCase().includes(query) ||
+                    app.school.toLowerCase().includes(query) ||
+                    app.email.toLowerCase().includes(query);
+                return matchesStatus && matchesQuery;
             });
 
             if (filtered.length === 0) {
@@ -2087,103 +2207,63 @@
 
             emptyState.classList.add('hidden');
             tbody.innerHTML = filtered.map(app => {
-                let statusBadge = 'bg-indigo-100 text-indigo-800';
-                if (app.status === 'Verified Scholar') statusBadge = 'bg-emerald-100 text-emerald-800';
-                if (app.status === 'Rejected') statusBadge = 'bg-rose-100 text-rose-800';
+                let badgeClass = 'bg-amber-100 text-amber-800 border-amber-200';
+                if (app.status === 'Verified Scholar') {
+                    badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+                } else if (app.status === 'Rejected') {
+                    badgeClass = 'bg-rose-100 text-rose-800 border-rose-200';
+                }
 
                 return `
-                    <tr class="hover:bg-slate-50/90 transition">
-                        <td class="py-3.5 px-4 font-mono text-xs font-bold text-indigo-700 whitespace-nowrap">${escapeHTML(app.refId)}</td>
+                    <tr class="hover:bg-slate-50/80 transition">
+                        <td class="py-3.5 px-4 font-mono text-xs font-bold text-indigo-700 whitespace-nowrap">${escapeHtml(app.refId)}</td>
                         <td class="py-3.5 px-4">
-                            <div class="font-semibold text-slate-900">${escapeHTML(app.fullName)}</div>
-                            <div class="text-xs text-slate-500">${escapeHTML(app.email)}</div>
+                            <div class="font-semibold text-slate-900">${escapeHtml(app.fullName)}</div>
+                            <div class="text-xs text-slate-500">${escapeHtml(app.email)}${app.dob ? ` • DOB: ${escapeHtml(app.dob)}` : ''}</div>
                         </td>
                         <td class="py-3.5 px-4">
-                            <div class="text-xs font-medium text-slate-800">${escapeHTML(app.school)}</div>
-                            <div class="text-[11px] text-slate-500">${escapeHTML(app.course)} • GPA: ${escapeHTML(app.gpa)}</div>
+                            <div class="text-slate-800 font-medium text-xs sm:text-sm">${escapeHtml(app.school)}</div>
+                            <div class="text-xs text-slate-500">${escapeHtml(app.course)} • GPA: <strong>${escapeHtml(app.gpa)}</strong></div>
                         </td>
-                        <td class="py-3.5 px-4 text-xs text-slate-600">${escapeHTML(app.incomeBracket)}</td>
+                        <td class="py-3.5 px-4 text-xs text-slate-600">${escapeHtml(app.incomeBracket)}</td>
                         <td class="py-3.5 px-4 whitespace-nowrap">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusBadge}">
-                                ${escapeHTML(app.status)}
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}">
+                                ${escapeHtml(app.status)}
                             </span>
                         </td>
-                        <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
-                            <button onclick="inspectApplicant('${app.refId}')" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-medium text-slate-700 transition">
-                                View
-                            </button>
-                            ${perms.canManageApplicants ? `
-                                ${app.status !== 'Verified Scholar' ? `
-                                    <button onclick="setApplicantStatus('${app.refId}', 'Verified Scholar')" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition">
-                                        Verify
-                                    </button>
-                                ` : ''}
-                                ${app.status !== 'Rejected' ? `
-                                    <button onclick="setApplicantStatus('${app.refId}', 'Rejected')" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold transition">
-                                        Reject
-                                    </button>
-                                ` : ''}
-                                <button onclick="confirmDeleteApplicant('${app.refId}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
-                                    Delete
+                        <td class="py-3.5 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1.5">
+                                <button onclick="inspectApplicant('${escapeHtml(app.refId)}')" title="Inspect Full Application" class="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 transition">
+                                    <i data-lucide="eye" class="w-4 h-4"></i>
                                 </button>
-                            ` : ''}
+                                ${canManage && app.status !== 'Verified Scholar' ? `
+                                    <button onclick="approveApplicant('${escapeHtml(app.refId)}')" title="Verify Scholar" class="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition">
+                                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                    </button>
+                                ` : ''}
+                                ${canManage && app.status !== 'Rejected' ? `
+                                    <button onclick="rejectApplicant('${escapeHtml(app.refId)}')" title="Reject Application & Release Slot" class="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 transition">
+                                        <i data-lucide="user-x" class="w-4 h-4"></i>
+                                    </button>
+                                ` : ''}
+                                ${canManage ? `
+                                    <button onclick="promptDeleteApplicant('${escapeHtml(app.refId)}')" title="Delete & Release Slot" class="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                ` : ''}
+                            </div>
                         </td>
                     </tr>
                 `;
             }).join('');
-        }
-
-        async function setApplicantStatus(refId, newStatus) {
-            const perms = getCurrentPermissions();
-            if (!perms.canManageApplicants) return;
-
-            const target = appState.applicants.find(a => a.refId === refId);
-            if (!target) return;
-
-            if (target.status === 'Rejected' && newStatus !== 'Rejected') {
-                const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
-                if (activeCount >= appState.maxSlots) {
-                    showConfirmModal(
-                        'No Available Slots',
-                        'Cannot re-activate this applicant because all scholarship slots are currently occupied.',
-                        () => closeConfirmModal()
-                    );
-                    return;
-                }
-            }
-
-            if (useCloudSync && fbUser) {
-                await setDoc(getApplicantDocRef(refId), { status: newStatus }, { merge: true });
-            } else {
-                target.status = newStatus;
-                refreshUI();
-            }
-        }
-
-        function confirmDeleteApplicant(refId) {
-            const perms = getCurrentPermissions();
-            if (!perms.canManageApplicants) return;
-
-            showConfirmModal(
-                'Delete Applicant Record?',
-                `Removing ${refId} will permanently erase their entry and immediately release their scholarship slot back to the public registration pool.`,
-                async () => {
-                    if (useCloudSync && fbUser) {
-                        await deleteDoc(getApplicantDocRef(refId));
-                    } else {
-                        appState.applicants = appState.applicants.filter(a => a.refId !== refId);
-                        refreshUI();
-                    }
-                    closeConfirmModal();
-                }
-            );
-        }
+            lucide.createIcons();
+        };
 
         function renderWaitlistTable() {
             const section = document.getElementById('admin-waitlist-section');
             const tbody = document.getElementById('waitlist-table-body');
-            const badge = document.getElementById('waitlist-badge-pill');
-            if (!section || !tbody) return;
+            const pill = document.getElementById('waitlist-badge-pill');
+            const canManage = getCurrentPermissions().canManageApplicants;
 
             if (appState.waitlist.length === 0) {
                 section.classList.add('hidden');
@@ -2191,47 +2271,102 @@
             }
 
             section.classList.remove('hidden');
-            badge.textContent = `${appState.waitlist.length} Waiting`;
-            const perms = getCurrentPermissions();
+            pill.textContent = `${appState.waitlist.length} Waiting`;
 
             tbody.innerHTML = appState.waitlist.map((w, idx) => `
                 <tr class="hover:bg-amber-50/30 transition">
                     <td class="py-3 px-4 font-bold text-amber-700 text-xs">#${idx + 1}</td>
-                    <td class="py-3 px-4 font-semibold text-slate-900">${escapeHTML(w.name)}</td>
-                    <td class="py-3 px-4 text-xs text-slate-600">${escapeHTML(w.email)}</td>
-                    <td class="py-3 px-4 text-xs text-slate-700">${escapeHTML(w.school)}</td>
-                    <td class="py-3 px-4 text-xs text-slate-500">${escapeHTML(w.joinedAt)}</td>
+                    <td class="py-3 px-4 font-semibold text-slate-900">${escapeHtml(w.name)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-600">${escapeHtml(w.email)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-700">${escapeHtml(w.school)}</td>
+                    <td class="py-3 px-4 text-xs text-slate-500">${escapeHtml(w.joinedAt)}</td>
                     <td class="py-3 px-4 text-right">
-                        ${perms.canManageApplicants ? `
-                            <button onclick="promoteWaitlistEntry('${w.id}')" class="px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white text-xs font-semibold transition">
-                                Promote to Slot
-                            </button>
-                        ` : '<span class="text-xs text-slate-400">Read-Only</span>'}
+                        ${canManage
+                            ? `<button onclick="promoteWaitlist('${escapeHtml(w.id)}')" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-navy-900 hover:bg-navy-800 text-white transition">
+                                 Promote to Slot
+                               </button>`
+                            : `<span class="text-xs text-slate-400 italic">View Only</span>`
+                        }
                     </td>
                 </tr>
             `).join('');
         }
 
-        async function promoteWaitlistEntry(waitlistId) {
-            const perms = getCurrentPermissions();
-            if (!perms.canManageApplicants) return;
+        window.approveApplicant = async function(refId) {
+            if (!getCurrentPermissions().canManageApplicants) return;
+            const app = appState.applicants.find(a => a.refId === refId);
+            if (!app) return;
 
-            const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
-            if (activeCount >= appState.maxSlots) {
-                showConfirmModal(
-                    'All Slots Currently Full',
-                    'Release or reject an existing slot holder (or ask an Admin to increase the slot limit) before promoting from the waitlist.',
-                    () => closeConfirmModal()
+            if (app.status === 'Rejected' && getRemainingSlots() <= 0) {
+                openConfirmModal(
+                    'No Available Slots',
+                    'Cannot re-activate this applicant because all scholarship slots are currently full. Release a slot or increase capacity first.',
+                    () => {}
                 );
                 return;
             }
 
-            const entry = appState.waitlist.find(w => w.id === waitlistId);
+            app.status = 'Verified Scholar';
+            saveLocalState();
+            if (useCloudSync && db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'applicants', refId), app, { merge: true });
+            }
+            refreshAllUI();
+        };
+
+        window.rejectApplicant = function(refId) {
+            if (!getCurrentPermissions().canManageApplicants) return;
+            const app = appState.applicants.find(a => a.refId === refId);
+            if (!app) return;
+            openConfirmModal(
+                'Reject Application & Release Slot',
+                `Mark ${app.fullName} (${refId}) as Rejected? Their record will remain for auditing, and 1 scholarship slot will immediately return to the live pool.`,
+                async () => {
+                    app.status = 'Rejected';
+                    saveLocalState();
+                    if (useCloudSync && db) {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'applicants', refId), app, { merge: true });
+                    }
+                    refreshAllUI();
+                }
+            );
+        };
+
+        window.promptDeleteApplicant = function(refId) {
+            if (!getCurrentPermissions().canManageApplicants) return;
+            const app = appState.applicants.find(a => a.refId === refId);
+            if (!app) return;
+            openConfirmModal(
+                'Delete Registration & Release Slot',
+                `Are you sure you want to remove ${app.fullName} (${refId})? Their scholarship slot will be immediately released back into the live pool.`,
+                async () => {
+                    appState.applicants = appState.applicants.filter(a => a.refId !== refId);
+                    saveLocalState();
+                    if (useCloudSync && db) {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'applicants', refId));
+                    }
+                    refreshAllUI();
+                }
+            );
+        };
+
+        window.promoteWaitlist = async function(wlId) {
+            if (!getCurrentPermissions().canManageApplicants) return;
+            if (getRemainingSlots() <= 0) {
+                openConfirmModal(
+                    'All Slots Currently Full',
+                    'To promote a waitlisted student, either increase the Slot Capacity Limit or reject/delete an existing registrant to free up a slot.',
+                    () => {}
+                );
+                return;
+            }
+
+            const entry = appState.waitlist.find(w => w.id === wlId);
             if (!entry) return;
 
             const promotedRecord = {
-                refId: 'SCH-2026-' + Math.floor(1000 + Math.random() * 9000),
-                slotNumber: activeCount + 1,
+                refId: `SCH-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+                slotNumber: getActiveClaimedCount() + 1,
                 fullName: entry.name,
                 dob: '2005-01-01',
                 email: entry.email,
@@ -2241,121 +2376,119 @@
                 yearLevel: '1st Year (Incoming Freshman)',
                 gpa: 'Pending',
                 incomeBracket: 'Pending Verification',
-                statement: 'Promoted from priority waitlist by scholarship registrar.',
+                statement: 'Promoted from priority waitlist upon slot availability.',
                 status: 'Slot Reserved',
                 submittedAt: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
                 createdAtMs: Date.now()
             };
 
-            if (useCloudSync && fbUser) {
-                await setDoc(getApplicantDocRef(promotedRecord.refId), promotedRecord);
-                await deleteDoc(getWaitlistDocRef(waitlistId));
-            } else {
-                appState.applicants.unshift(promotedRecord);
-                appState.waitlist = appState.waitlist.filter(w => w.id !== waitlistId);
-                refreshUI();
-            }
-        }
+            appState.applicants.unshift(promotedRecord);
+            appState.waitlist = appState.waitlist.filter(w => w.id !== wlId);
+            saveLocalState();
 
-        function inspectApplicant(refId) {
+            if (useCloudSync && db) {
+                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'applicants', promotedRecord.refId), promotedRecord);
+                await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'waitlist', wlId));
+            }
+            refreshAllUI();
+        };
+
+        window.inspectApplicant = function(refId) {
             const app = appState.applicants.find(a => a.refId === refId);
             if (!app) return;
 
-            document.getElementById('modal-ref-id').textContent = app.refId;
+            document.getElementById('modal-ref-id').textContent = `${app.refId} • Submitted ${app.submittedAt}`;
             document.getElementById('modal-applicant-name').textContent = app.fullName;
             document.getElementById('modal-detail-body').innerHTML = `
-                <div class="grid grid-cols-2 gap-3 text-xs">
-                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Status</span><strong class="text-slate-900">${escapeHTML(app.status)}</strong></div>
-                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Submitted</span><strong class="text-slate-900">${escapeHTML(app.submittedAt)}</strong></div>
-                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Date of Birth</span><strong class="text-slate-900">${escapeHTML(app.dob || 'N/A')}</strong></div>
-                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Phone</span><strong class="text-slate-900">${escapeHTML(app.phone)}</strong></div>
-                    <div class="col-span-2 bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Email</span><strong class="text-slate-900">${escapeHTML(app.email)}</strong></div>
-                    <div class="col-span-2 bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Institution & Program</span><strong class="text-slate-900">${escapeHTML(app.school)} — ${escapeHTML(app.course)} (${escapeHTML(app.yearLevel)})</strong></div>
-                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">GPA / GWA</span><strong class="text-slate-900">${escapeHTML(app.gpa)}</strong></div>
-                    <div class="bg-slate-50 p-3 rounded-xl"><span class="text-slate-400 block">Household Income</span><strong class="text-slate-900">${escapeHTML(app.incomeBracket)}</strong></div>
+                <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 text-xs">
+                    <div><span class="text-slate-400 block">Date of Birth</span><strong class="text-slate-800">${escapeHtml(app.dob || 'N/A')}</strong></div>
+                    <div><span class="text-slate-400 block">Email</span><strong class="text-slate-800">${escapeHtml(app.email)}</strong></div>
+                    <div><span class="text-slate-400 block">Phone</span><strong class="text-slate-800">${escapeHtml(app.phone)}</strong></div>
+                    <div><span class="text-slate-400 block">Institution</span><strong class="text-slate-800">${escapeHtml(app.school)}</strong></div>
+                    <div><span class="text-slate-400 block">Course & Year</span><strong class="text-slate-800">${escapeHtml(app.course)} (${escapeHtml(app.yearLevel)})</strong></div>
+                    <div><span class="text-slate-400 block">GPA / GWA</span><strong class="text-slate-800">${escapeHtml(app.gpa)}</strong></div>
+                    <div><span class="text-slate-400 block">Income Bracket</span><strong class="text-slate-800">${escapeHtml(app.incomeBracket)}</strong></div>
+                    <div><span class="text-slate-400 block">Application Status</span><strong class="text-indigo-700">${escapeHtml(app.status)}</strong></div>
                 </div>
-                <div class="bg-indigo-50/60 border border-indigo-100 p-3.5 rounded-xl text-xs">
-                    <span class="text-indigo-700 font-semibold block mb-1">Statement of Purpose</span>
-                    <p class="text-slate-700 leading-relaxed">${escapeHTML(app.statement)}</p>
+                <div>
+                    <span class="text-xs font-semibold text-slate-500 block mb-1">Statement of Purpose</span>
+                    <p class="text-xs sm:text-sm text-slate-700 bg-white border border-slate-200 rounded-xl p-3.5 leading-relaxed">${escapeHtml(app.statement)}</p>
                 </div>
             `;
             document.getElementById('detail-modal').classList.remove('hidden');
-        }
+        };
 
-        function closeDetailModal() {
+        window.closeDetailModal = function() {
             document.getElementById('detail-modal').classList.add('hidden');
-        }
+        };
 
-        async function simulateFillSlots() {
-            const perms = getCurrentPermissions();
-            if (!perms.canManageApplicants) return;
+        window.simulateFillSlots = async function() {
+            if (!getCurrentPermissions().canManageApplicants) return;
+            const remaining = getRemainingSlots();
+            if (remaining <= 0) return;
 
-            const activeCount = appState.applicants.filter(a => a.status !== 'Rejected').length;
-            const needed = Math.max(0, appState.maxSlots - activeCount);
-            if (needed === 0) return;
+            const sampleNames = ['Camille Rose Bautista', 'Rafael Antonio Lim', 'Sofia Isabel Tan', 'Gabriel Luis Cruz', 'Patricia Mae Navarro'];
+            const sampleSchools = ['De La Salle University', 'University of Santo Tomas', 'Mapúa University', 'Polytechnic University of the Philippines', 'Ateneo de Manila University'];
 
-            const sampleNames = ['Camille Bautista', 'Rafael Soriano', 'Bianca Navarro', 'Gabriel Lim', 'Sofia Morales', 'Daniel Cruz'];
-            for (let i = 0; i < needed; i++) {
-                const name = sampleNames[i % sampleNames.length] + ` #${i + 1}`;
-                const simRec = {
-                    refId: 'SCH-2026-' + Math.floor(1000 + Math.random() * 9000),
-                    slotNumber: activeCount + i + 1,
-                    fullName: name,
+            for (let i = 0; i < remaining; i++) {
+                const idx = (appState.applicants.length + i) % sampleNames.length;
+                const rec = {
+                    refId: `SCH-2026-${Math.floor(1000 + Math.random() * 9000)}`,
+                    slotNumber: getActiveClaimedCount() + 1,
+                    fullName: sampleNames[idx],
                     dob: '2004-08-19',
-                    email: `student${Date.now()}${i}@university.edu.ph`,
-                    phone: '+63 917 000 1122',
-                    school: 'Polytechnic State University',
+                    email: `applicant${Date.now()}_${i}@university.edu`,
+                    phone: '+63 917 800 1122',
+                    school: sampleSchools[idx],
                     course: 'BS Information Technology',
                     yearLevel: '2nd Year (Sophomore)',
                     gpa: '1.50 GWA',
                     incomeBracket: '₱150,000 – ₱300,000 ($3,000 – $6,000)',
-                    statement: 'Simulated applicant entry created to test zero-slot capacity and waitlist behavior.',
+                    statement: 'Simulated student entry generated to demonstrate automatic slot lock and priority waitlist behavior when maximum quota is reached.',
                     status: 'Slot Reserved',
                     submittedAt: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
                     createdAtMs: Date.now() + i
                 };
-                if (useCloudSync && fbUser) {
-                    await setDoc(getApplicantDocRef(simRec.refId), simRec);
-                } else {
-                    appState.applicants.unshift(simRec);
+                appState.applicants.unshift(rec);
+                if (useCloudSync && db) {
+                    await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'applicants', rec.refId), rec);
                 }
             }
-            if (!useCloudSync) refreshUI();
-        }
+            saveLocalState();
+            refreshAllUI();
+        };
 
-        function openResetModal() {
-            const perms = getCurrentPermissions();
-            if (!perms.canCreateAccounts) return;
-
-            showConfirmModal(
-                'Reset MicroSlot Demo Data?',
-                'This will restore the default 5-slot quota and initial sample applicants. Staff accounts will remain intact.',
+        window.openResetModal = function() {
+            if (!getCurrentPermissions().canCreateAccounts) return;
+            openConfirmModal(
+                'Reset Demo Data',
+                'This will restore the default 5-slot quota and initial sample applicants, clearing all newly submitted entries and waitlist records.',
                 async () => {
-                    if (useCloudSync && fbUser) {
-                        for (const a of appState.applicants) {
-                            await deleteDoc(getApplicantDocRef(a.refId));
+                    if (useCloudSync && db) {
+                        for (const app of appState.applicants) {
+                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'applicants', app.refId));
                         }
                         for (const w of appState.waitlist) {
-                            await deleteDoc(getWaitlistDocRef(w.id));
+                            await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'waitlist', w.id));
                         }
-                        await setDoc(getConfigDocRef(), { maxSlots: DEFAULT_STATE.maxSlots });
+                        await setDoc(getSettingsDocRef(), { maxSlots: DEFAULT_STATE.maxSlots });
                         for (const seedApp of DEFAULT_STATE.applicants) {
-                            await setDoc(getApplicantDocRef(seedApp.refId), seedApp);
+                            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'applicants', seedApp.refId), seedApp);
                         }
-                    } else {
-                        appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
-                        saveLocalAppState();
-                        refreshUI();
                     }
-                    closeConfirmModal();
+                    appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                    saveLocalState();
+                    document.getElementById('waitlist-form-box').classList.remove('hidden');
+                    document.getElementById('waitlist-success-box').classList.add('hidden');
+                    refreshAllUI();
                 }
             );
-        }
+        };
 
-        function exportToCSV() {
-            const headers = ['Ref ID', 'Full Name', 'DOB', 'Email', 'Phone', 'School', 'Course', 'Year Level', 'GPA', 'Income Bracket', 'Status', 'Submitted At'];
+        window.exportToCSV = function() {
+            const headers = ['Ref ID', 'Slot #', 'Full Name', 'Date of Birth', 'Email', 'Phone', 'School', 'Course', 'Year Level', 'GPA', 'Income Bracket', 'Status', 'Submitted At'];
             const rows = appState.applicants.map(a => [
-                a.refId, a.fullName, a.dob || '', a.email, a.phone, a.school, a.course, a.yearLevel, a.gpa, a.incomeBracket, a.status, a.submittedAt
+                a.refId, a.slotNumber, a.fullName, a.dob || '', a.email, a.phone, a.school, a.course, a.yearLevel, a.gpa, a.incomeBracket, a.status, a.submittedAt
             ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(','));
 
             const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
@@ -2366,65 +2499,46 @@
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
-        }
+        };
 
-        function showConfirmModal(title, desc, onConfirm) {
+        // =========================================================
+        // CUSTOM CONFIRM MODAL & ESCAPING HELPERS
+        // =========================================================
+        function openConfirmModal(title, desc, onConfirm) {
             document.getElementById('confirm-modal-title').textContent = title;
             document.getElementById('confirm-modal-desc').textContent = desc;
             pendingConfirmCallback = onConfirm;
-            const actionBtn = document.getElementById('confirm-modal-action-btn');
-            actionBtn.onclick = () => {
-                if (typeof pendingConfirmCallback === 'function') pendingConfirmCallback();
-            };
             document.getElementById('confirm-modal').classList.remove('hidden');
+            lucide.createIcons();
         }
 
-        function closeConfirmModal() {
+        window.closeConfirmModal = function() {
             document.getElementById('confirm-modal').classList.add('hidden');
             pendingConfirmCallback = null;
-        }
+        };
 
-        function escapeHTML(str) {
+        document.getElementById('confirm-modal-action-btn').addEventListener('click', () => {
+            if (typeof pendingConfirmCallback === 'function') {
+                pendingConfirmCallback();
+            }
+            closeConfirmModal();
+        });
+
+        function escapeHtml(str) {
             return String(str)
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
+                .replace(/'/g, '&#039;');
         }
 
-        // Expose handlers globally for inline HTML event attributes
-        Object.assign(window, {
-            switchView,
-            hideAlert,
-            handleWaitlistSubmit,
-            handleRegistrationSubmit,
-            updateCharCount,
-            registerAnotherApplicant,
-            copyReferenceId,
-            openChangePasswordModal,
-            closeChangePasswordModal,
-            handleChangePassword,
-            handleAdminLogout,
-            handleCreateUserAccount,
-            deleteStaffAccount,
-            updateMaxSlots,
-            exportToCSV,
-            simulateFillSlots,
-            openResetModal,
-            renderAdminTable,
-            inspectApplicant,
-            setApplicantStatus,
-            confirmDeleteApplicant,
-            promoteWaitlistEntry,
-            openLoginModal,
-            closeLoginModal,
-            togglePasswordVisibility,
-            handleAdminLogin,
-            closeInitialSetupModal,
-            handleInitialAdminSetup,
-            closeDetailModal,
-            closeConfirmModal
+        // Initialize application
+        window.addEventListener('DOMContentLoaded', async () => {
+            await ensureDefaultHashesInitialized();
+            updateAdminNavLockState();
+            refreshAllUI();
+            await initFirebaseSync();
         });
     </script>
 </body>
